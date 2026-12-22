@@ -19,6 +19,8 @@ import { ARROW } from './graph-style';
 import { STATUS_LABELS } from './labels';
 import { TreeScenery } from './tree-scenery';
 import { SkillSheet, type SheetSkill } from './skill-sheet';
+import { junctionNodes, RouteEdge, TrunkNode } from './trunk-node';
+import { TRUNK } from '@/lib/tree';
 
 // Only what a node renders plus what its sheet needs to submit. The full Skill would drag in
 // nothing useful, and the full Evidence would ship history[] and other patrols' answers.
@@ -56,6 +58,8 @@ export interface GraphEdge {
   source: string;
   target: string;
   implicit: boolean;
+  /** Waypoints of a routed trunk line, from lib/tree.ts. */
+  points?: { x: number; y: number }[];
 }
 
 type SkillData = {
@@ -142,9 +146,19 @@ function SkillNode({ data }: NodeProps<Node<SkillData>>) {
 }
 
 // Defined once, outside the component: React Flow warns on an unstable nodeTypes reference.
-const nodeTypes = { skill: SkillNode };
+const nodeTypes = { skill: SkillNode, trunk: TrunkNode };
+const edgeTypes = { route: RouteEdge };
 
-export function SkillGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }) {
+export function SkillGraph({
+  nodes,
+  edges,
+  junction,
+}: {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  /** Where the initial skills join; see TRUNK in lib/tree.ts. */
+  junction?: { x: number; y: number };
+}) {
   const [openId, setOpenId] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const open = nodes.find((node) => node.id === openId);
@@ -176,9 +190,9 @@ export function SkillGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphE
       }
     : null;
 
-  const flowNodes = useMemo<Node<SkillData>[]>(
-    () =>
-      nodes.map((node) => ({
+  const flowNodes = useMemo<Node[]>(
+    () => [
+      ...nodes.map((node) => ({
         id: node.id,
         type: 'skill',
         position: { x: node.x, y: node.y },
@@ -190,7 +204,9 @@ export function SkillGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphE
           color: node.color,
         },
       })),
-    [nodes],
+      ...junctionNodes(junction),
+    ],
+    [nodes, junction],
   );
 
   const flowEdges = useMemo<Edge[]>(
@@ -199,12 +215,16 @@ export function SkillGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphE
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        type: 'smoothstep',
+        // Lines into the trunk knot are short curves; lines out of it follow the route lib/tree.ts
+        // found through the gaps between rows, so none passes behind a skill.
+        type: edge.points ? 'route' : edge.implicit ? 'default' : 'smoothstep',
+        ...(edge.points ? { data: { points: edge.points } } : {}),
         // Dashed means the implicit initial-skill requirement from lib/domain.ts:62-63. The head
         // is the same on both: an implicit prerequisite points in the same direction as a
         // declared one, and the dashes already say which kind it is.
         style: edge.implicit ? { strokeDasharray: '5 5' } : undefined,
-        markerEnd: ARROW,
+        // No head on the short lines into the knot: they join it, nothing depends on it.
+        markerEnd: edge.target === TRUNK ? undefined : ARROW,
       })),
     [edges],
   );
@@ -215,12 +235,13 @@ export function SkillGraph({ nodes, edges }: { nodes: GraphNode[]; edges: GraphE
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         fitView
         fitViewOptions={{ padding: 0.2 }}
         nodesDraggable={false}
         nodesConnectable={false}
         edgesFocusable={false}
-        onNodeClick={(_event, node) => setOpenId(node.id)}
+        onNodeClick={(_event, node) => node.id !== TRUNK && setOpenId(node.id)}
         minZoom={0.3}
         maxZoom={1.5}
       >

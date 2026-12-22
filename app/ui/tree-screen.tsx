@@ -84,6 +84,7 @@ export function TreeScreen({
 
       {/* The graph is the visual layer; the <details> list below is the accessible one. */}
       <SkillGraph
+        junction={tree.junction}
         nodes={tree.nodes.map((node) => {
           const entry = progress.get(node.skill.id);
           const evidence = evidenceFor(node.skill.id, entry?.targetId);
@@ -118,13 +119,14 @@ export function TreeScreen({
           source: edge.from,
           target: edge.to,
           implicit: edge.implicit,
+          ...(edge.points ? { points: edge.points } : {}),
         }))}
       />
 
       <p className="muted">
-        Le linee tratteggiate sono il requisito implicito: ogni skill di pattuglia richiede entrambe
-        le skill iniziali di reparto, anche senza indicarle. Le skill più in alto lo ereditano dai
-        propri prerequisiti.
+        La linea tratteggiata sale dal nodo dove si uniscono le due skill iniziali di reparto: ogni
+        skill di pattuglia le richiede entrambe, anche senza indicarle. Le skill più in alto lo
+        ereditano dai propri prerequisiti.
       </p>
 
       <details style={{ marginTop: '1.5rem' }}>

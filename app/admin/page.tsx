@@ -56,6 +56,7 @@ export default async function AdminPage({
         <h2>Albero delle skill</h2>
         <SkillEditor
           initialSelectedId={await selectedSkill(searchParams)}
+          junction={tree.junction}
           skills={state.skills.map((skill) => ({
             id: skill.id,
             title: skill.title,
@@ -72,6 +73,7 @@ export default async function AdminPage({
             source: edge.from,
             target: edge.to,
             implicit: edge.implicit,
+            ...(edge.points ? { points: edge.points } : {}),
           }))}
         />
 

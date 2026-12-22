@@ -1507,3 +1507,18 @@ dialog.sheet::backdrop {
   vertical-align: 0.1em;
   width: 0.65rem;
 }
+
+/* The junction where the two initial skills meet (app/ui/trunk-node.tsx). Same ink as the edges. */
+.react-flow__node-trunk {
+  pointer-events: none;
+}
+.trunk-knot {
+  background: var(--xy-edge-stroke-default, #8c7a5e);
+  border-radius: 50%;
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+.react-flow__node-trunk .react-flow__handle {
+  opacity: 0;
+}

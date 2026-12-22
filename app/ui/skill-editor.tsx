@@ -29,6 +29,8 @@ import {
   type ActionResult,
 } from '@/app/actions';
 import { ARROW } from './graph-style';
+import { junctionNodes, RouteEdge, TrunkNode } from './trunk-node';
+import { TRUNK } from '@/lib/tree';
 
 export interface EditorSkill {
   id: string;
@@ -47,6 +49,8 @@ export interface EditorEdge {
   source: string;
   target: string;
   implicit: boolean;
+  /** Waypoints of a routed trunk line, from lib/tree.ts. */
+  points?: { x: number; y: number }[];
 }
 
 type EditorData = { title: string; id: string; scope: 'troop' | 'patrol'; isPublic: boolean };
@@ -69,15 +73,19 @@ function EditorNode({ data, selected }: NodeProps<Node<EditorData>>) {
   );
 }
 
-const nodeTypes = { editorSkill: EditorNode };
+const nodeTypes = { editorSkill: EditorNode, trunk: TrunkNode };
+const edgeTypes = { route: RouteEdge };
 
 export function SkillEditor({
   skills,
   edges,
   initialSelectedId,
+  junction,
 }: {
   skills: EditorSkill[];
   edges: EditorEdge[];
+  /** Where the initial skills join; see TRUNK in lib/tree.ts. */
+  junction?: { x: number; y: number };
   /** From ?skill=, e.g. on the way back from editing that skill's forms. */
   initialSelectedId?: string;
 }) {
@@ -109,9 +117,9 @@ export function SkillEditor({
     }
   }
 
-  const flowNodes = useMemo<Node<EditorData>[]>(
-    () =>
-      skills.map((skill) => ({
+  const flowNodes = useMemo<Node[]>(
+    () => [
+      ...skills.map((skill) => ({
         id: skill.id,
         type: 'editorSkill',
         position: { x: skill.x, y: skill.y },
@@ -122,7 +130,9 @@ export function SkillEditor({
           isPublic: skill.public,
         },
       })),
-    [skills],
+      ...junctionNodes(junction),
+    ],
+    [skills, junction],
   );
 
   const flowEdges = useMemo<Edge[]>(
@@ -131,13 +141,17 @@ export function SkillEditor({
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        type: 'smoothstep',
+        // Lines into the trunk knot are short curves; lines out of it follow the route lib/tree.ts
+        // found through the gaps between rows, so none passes behind a skill.
+        type: edge.points ? 'route' : edge.implicit ? 'default' : 'smoothstep',
+        ...(edge.points ? { data: { points: edge.points } } : {}),
         // Implicit edges are not stored anywhere, so they must not be deletable.
         deletable: !edge.implicit,
         style: edge.implicit ? { strokeDasharray: '5 5' } : undefined,
         // The head matters most here: this is where prerequisites are drawn by dragging, and
         // dragging the wrong way round builds the DAG backwards.
-        markerEnd: ARROW,
+        // No head on the short lines into the knot: they join it, nothing depends on it.
+        markerEnd: edge.target === TRUNK ? undefined : ARROW,
       })),
     [edges],
   );
@@ -146,6 +160,7 @@ export function SkillEditor({
   const isValidConnection = (connection: Connection | Edge) => {
     if (!connection.source || !connection.target) return false;
     if (connection.source === connection.target) return false;
+    if (connection.source === TRUNK || connection.target === TRUNK) return false;
     return skills.find((skill) => skill.id === connection.target)?.scope === 'patrol';
   };
 
@@ -157,6 +172,7 @@ export function SkillEditor({
             nodes={flowNodes}
             edges={flowEdges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             fitView
             fitViewOptions={{ padding: 0.2 }}
             nodesDraggable={false}
@@ -171,7 +187,7 @@ export function SkillEditor({
               // Edge direction is prerequisite → dependant, so the target is what we edit.
               void apply(() => addPrerequisiteAction(connection.target, connection.source));
             }}
-            onNodeClick={(_event, node) => setSelectedId(node.id)}
+            onNodeClick={(_event, node) => node.id !== TRUNK && setSelectedId(node.id)}
             onPaneClick={() => setSelectedId(undefined)}
             minZoom={0.3}
             maxZoom={1.5}
@@ -181,8 +197,9 @@ export function SkillEditor({
         </div>
         <p className="muted">
           Trascina da un pallino superiore a quello inferiore di un’altra skill per aggiungere un
-          prerequisito, oppure usa il pannello. I prerequisiti si rimuovono dal pannello. Le linee
-          tratteggiate sono il requisito implicito delle due skill iniziali: non si modificano.
+          prerequisito, oppure usa il pannello. I prerequisiti si rimuovono dal pannello. La linea
+          tratteggiata che sale dal nodo delle due skill iniziali è il loro requisito implicito,
+          valido per tutte le skill di pattuglia: non si modifica.
         </p>
         {busy && <p className="muted">Salvataggio…</p>}
         {notice && !busy && (
