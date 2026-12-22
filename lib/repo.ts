@@ -184,6 +184,8 @@ async function upsert(db: Db, table: string, key: string, row: Record<string, un
   );
 }
 
+// Returns the deletions instead of running them: children reference parents, so save() upserts
+// parents first and must delete in the opposite order, children first.
 async function sync<T>(
   db: Db,
   table: string,
@@ -207,7 +209,7 @@ async function sync<T>(
       await upsert(db, table, key, toRow(entity));
     stale.delete(id);
   }
-  for (const id of stale.keys()) await db.query(`DELETE FROM ${table} WHERE ${key}=$1`, [id]);
+  return { table, key, ids: [...stale.keys()] };
 }
 
 /** Current forms live inside their skill; retired ones alongside. The table holds the union. */
@@ -217,137 +219,158 @@ const allForms = (s: State): SkillForm[] => [
 ];
 
 /**
- * Writes the difference between two States. Parents before children, because the foreign keys
- * added in migration 002 are not deferred.
+ * Writes the difference between two States. Upserts go parents before children and deletions
+ * children before parents, because the foreign keys added in migration 002 are not deferred.
  */
 export async function save(db: Db, before: State, after: State) {
-  await sync<Troop>(
-    db,
-    'troops',
-    'id',
-    (t) => t.id,
-    (t) => ({ id: t.id, name: t.name, source: t.source }),
-    before.troops,
-    after.troops,
+  const deletions: Awaited<ReturnType<typeof sync>>[] = [];
+  deletions.push(
+    await sync<Troop>(
+      db,
+      'troops',
+      'id',
+      (t) => t.id,
+      (t) => ({ id: t.id, name: t.name, source: t.source }),
+      before.troops,
+      after.troops,
+    ),
   );
-  await sync<Patrol>(
-    db,
-    'patrols',
-    'id',
-    (p) => p.id,
-    (p) => ({ id: p.id, troop_id: p.troopId, name: p.name }),
-    before.patrols,
-    after.patrols,
+  deletions.push(
+    await sync<Patrol>(
+      db,
+      'patrols',
+      'id',
+      (p) => p.id,
+      (p) => ({ id: p.id, troop_id: p.troopId, name: p.name }),
+      before.patrols,
+      after.patrols,
+    ),
   );
-  await sync<Person>(
-    db,
-    'people',
-    'id',
-    (p) => p.id,
-    (p) => ({
-      id: p.id,
-      troop_id: p.troopId,
-      patrol_id: p.patrolId ?? null,
-      name: p.name,
-      self_assigned: p.selfAssigned ?? false,
-    }),
-    before.people,
-    after.people,
+  deletions.push(
+    await sync<Person>(
+      db,
+      'people',
+      'id',
+      (p) => p.id,
+      (p) => ({
+        id: p.id,
+        troop_id: p.troopId,
+        patrol_id: p.patrolId ?? null,
+        name: p.name,
+        self_assigned: p.selfAssigned ?? false,
+      }),
+      before.people,
+      after.people,
+    ),
   );
-  await sync<ExternalUser>(
-    db,
-    'external_users',
-    'subject',
-    (u) => u.subject,
-    (u) => ({ subject: u.subject, name: u.name, role: u.role, troop_ids: json(u.troopIds) }),
-    before.externalUsers,
-    after.externalUsers,
+  deletions.push(
+    await sync<ExternalUser>(
+      db,
+      'external_users',
+      'subject',
+      (u) => u.subject,
+      (u) => ({ subject: u.subject, name: u.name, role: u.role, troop_ids: json(u.troopIds) }),
+      before.externalUsers,
+      after.externalUsers,
+    ),
   );
-  await sync<Skill>(
-    db,
-    'skills',
-    'id',
-    (k) => k.id,
-    (k) => ({
-      id: k.id,
-      title: k.title,
-      description: k.description,
-      scope: k.scope,
-      prerequisites: json(k.prerequisites),
-      public: k.public,
-      revision: k.revision,
-      form_ids: json(k.forms.map((f) => f.id)),
-      document: k.document === undefined ? null : json(k.document),
-    }),
-    before.skills,
-    after.skills,
+  deletions.push(
+    await sync<Skill>(
+      db,
+      'skills',
+      'id',
+      (k) => k.id,
+      (k) => ({
+        id: k.id,
+        title: k.title,
+        description: k.description,
+        scope: k.scope,
+        prerequisites: json(k.prerequisites),
+        public: k.public,
+        revision: k.revision,
+        form_ids: json(k.forms.map((f) => f.id)),
+        document: k.document === undefined ? null : json(k.document),
+      }),
+      before.skills,
+      after.skills,
+    ),
   );
-  await sync<SkillForm>(
-    db,
-    'forms',
-    'id',
-    (f) => f.id,
-    (f) => ({
-      id: f.id,
-      skill_id: f.skillId,
-      color: f.color,
-      body: json({ title: f.title, fields: f.fields }),
-    }),
-    allForms(before),
-    allForms(after),
+  deletions.push(
+    await sync<SkillForm>(
+      db,
+      'forms',
+      'id',
+      (f) => f.id,
+      (f) => ({
+        id: f.id,
+        skill_id: f.skillId,
+        color: f.color,
+        body: json({ title: f.title, fields: f.fields }),
+      }),
+      allForms(before),
+      allForms(after),
+    ),
   );
-  await sync<Evidence>(
-    db,
-    'evidence',
-    'id',
-    (e) => e.id,
-    (e) => ({
-      id: e.id,
-      skill_id: e.skillId,
-      form_id: e.formId ?? null,
-      target_id: e.targetId,
-      target_type: e.targetType,
-      status: e.status,
-      answers: e.answers === undefined ? null : json(e.answers),
-      started_at: e.startedAt,
-      submitted_at: e.submittedAt ?? null,
-      submitted_by: e.submittedBy ?? null,
-      reviewed_at: e.reviewedAt ?? null,
-      reviewed_by: e.reviewedBy ?? null,
-      reason: e.reason ?? null,
-      comment: e.comment ?? null,
-      published_at: e.publishedAt ?? null,
-      published_by: e.publishedBy ?? null,
-    }),
-    before.evidence,
-    after.evidence,
+  deletions.push(
+    await sync<Evidence>(
+      db,
+      'evidence',
+      'id',
+      (e) => e.id,
+      (e) => ({
+        id: e.id,
+        skill_id: e.skillId,
+        form_id: e.formId ?? null,
+        target_id: e.targetId,
+        target_type: e.targetType,
+        status: e.status,
+        answers: e.answers === undefined ? null : json(e.answers),
+        started_at: e.startedAt,
+        submitted_at: e.submittedAt ?? null,
+        submitted_by: e.submittedBy ?? null,
+        reviewed_at: e.reviewedAt ?? null,
+        reviewed_by: e.reviewedBy ?? null,
+        reason: e.reason ?? null,
+        comment: e.comment ?? null,
+        published_at: e.publishedAt ?? null,
+        published_by: e.publishedBy ?? null,
+      }),
+      before.evidence,
+      after.evidence,
+    ),
   );
-  await sync<Upload>(
-    db,
-    'uploads',
-    'id',
-    (u) => u.id,
-    (u) => ({
-      id: u.id,
-      skill_id: u.skillId,
-      target_id: u.targetId,
-      target_type: u.targetType,
-      name: u.name,
-      type: u.type,
-      size: u.size,
-      created_by: u.createdBy,
-      created_at: u.createdAt,
-    }),
-    before.uploads,
-    after.uploads,
+  deletions.push(
+    await sync<Upload>(
+      db,
+      'uploads',
+      'id',
+      (u) => u.id,
+      (u) => ({
+        id: u.id,
+        skill_id: u.skillId,
+        target_id: u.targetId,
+        target_type: u.targetType,
+        name: u.name,
+        type: u.type,
+        size: u.size,
+        created_by: u.createdBy,
+        created_at: u.createdAt,
+      }),
+      before.uploads,
+      after.uploads,
+    ),
   );
-  await sync<Achievement>(
-    db,
-    'achievements',
-    'id',
-    (x) => x.id,
-    (x) => ({ id: x.id, title: x.title, threshold: x.threshold }),
-    before.achievements,
-    after.achievements,
+  deletions.push(
+    await sync<Achievement>(
+      db,
+      'achievements',
+      'id',
+      (x) => x.id,
+      (x) => ({ id: x.id, title: x.title, threshold: x.threshold }),
+      before.achievements,
+      after.achievements,
+    ),
   );
+  for (const { table, key, ids } of deletions.reverse())
+    for (const id of ids) await db.query(`DELETE FROM ${table} WHERE ${key}=$1`, [id]);
 }

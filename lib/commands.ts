@@ -34,6 +34,7 @@ export const commandSchema = z.discriminatedUnion('type', [
         .strict(),
     })
     .strict(),
+  z.object({ type: z.literal('deleteSkill'), skillId: id }).strict(),
   z
     .object({
       type: z.literal('saveAchievements'),
@@ -99,6 +100,9 @@ export type Command = z.infer<typeof commandSchema>;
 //   createPatrol  the duplicate-name check is case-insensitive per troop, in application code.
 //   saveSkill     validateGraph() checks the whole DAG and the "exactly two initial skills" rule;
 //                 two concurrent saves could compose a cycle neither of them sees.
+//   deleteSkill   same graph as saveSkill: a concurrent save could make the deleted skill a
+//                 prerequisite, or a concurrent start could give it its first proof, after the
+//                 checks here ran.
 //   clearSkillDocument  not an invariant but a lost update: saveSkill rewrites the whole skill
 //                 row, document included, from the state it loaded. Unserialized, a save racing a
 //                 removal (or an upload in POST /api/skill-docs, which locks for the same reason)
@@ -126,6 +130,7 @@ export type Command = z.infer<typeof commandSchema>;
 const SERIALIZED = new Set<Command['type']>([
   'createPatrol',
   'saveSkill',
+  'deleteSkill',
   'clearSkillDocument',
   'joinPatrol',
   'publishEvidence',

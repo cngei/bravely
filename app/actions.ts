@@ -207,6 +207,11 @@ export async function saveSkillFormsAction(
   }));
 }
 
+// The domain refuses it while anything points at the skill; see deleteSkill in lib/domain.ts.
+export async function deleteSkillAction(skillId: string): Promise<ActionResult> {
+  return run({ type: 'deleteSkill', skillId });
+}
+
 export async function saveSkillMetaAction(
   skillId: string,
   _previous: ActionResult,

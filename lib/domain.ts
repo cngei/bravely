@@ -502,6 +502,37 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
       }
       return e;
     }
+    case 'deleteSkill': {
+      // Meant for catalogue set-up, before anyone works on the skill. Anything that already
+      // points at it blocks the deletion instead of being removed along with it: proofs and
+      // attachments are a patrol's work, and a dependent skill would lose a prerequisite.
+      admin(a);
+      const skill = skillById(s, c.skillId);
+      assert(
+        skill.scope !== 'troop',
+        409,
+        'INITIAL_SKILLS',
+        'Le due skill iniziali di reparto non si possono eliminare.',
+      );
+      const dependents = s.skills.filter((k) => k.prerequisites.includes(skill.id));
+      assert(
+        dependents.length === 0,
+        409,
+        'SKILL_IN_USE',
+        `È prerequisito di ${dependents.map((k) => k.title).join(', ')}: togli prima il collegamento.`,
+      );
+      assert(
+        !s.evidence.some((e) => e.skillId === skill.id) &&
+          !s.uploads.some((u) => u.skillId === skill.id),
+        409,
+        'SKILL_IN_USE',
+        'Ci sono già prove o allegati per questa skill: non si può eliminare.',
+      );
+      s.skills = s.skills.filter((k) => k.id !== skill.id);
+      s.retiredForms = s.retiredForms.filter((f) => f.skillId !== skill.id);
+      // The PDF bytes stay in `files`, as for clearSkillDocument.
+      return skill;
+    }
     case 'clearSkillDocument': {
       admin(a);
       const skill = skillById(s, c.skillId);

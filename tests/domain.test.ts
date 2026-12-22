@@ -386,6 +386,61 @@ describe('self-assignment', () => {
     ).toThrow(/assegnat/);
   });
 });
+describe('deleting a skill', () => {
+  const del = (s: State, skillId: string, a: Actor = admin) =>
+    execute(s, a, { type: 'deleteSkill', skillId });
+
+  it('removes an untouched skill with its current and retired forms', () => {
+    const s = fixture();
+    add(s);
+    // A second save with other questions retires the first form.
+    const skill = s.skills.find((k) => k.id === 'a')!;
+    execute(s, admin, {
+      type: 'saveSkill',
+      skill: {
+        ...skillDraftOf(skill),
+        forms: [{ ...skillDraftOf(skill).forms[0], title: 'Altro titolo' }],
+      },
+    });
+    expect(s.retiredForms.some((f) => f.skillId === 'a')).toBe(true);
+    del(s, 'a');
+    expect(s.skills.some((k) => k.id === 'a')).toBe(false);
+    expect(s.retiredForms.some((f) => f.skillId === 'a')).toBe(false);
+  });
+
+  it('is for admins only', () => {
+    const s = fixture();
+    add(s);
+    expect(() => del(s, 'a', cr)).toThrow();
+    expect(s.skills.some((k) => k.id === 'a')).toBe(true);
+  });
+
+  it('never removes an initial skill', () => {
+    const s = fixture();
+    expect(() => del(s, 'initial-1')).toThrow(/iniziali/);
+  });
+
+  it('refuses while another skill requires it', () => {
+    const s = fixture();
+    add(s);
+    add(s, 'b', ['a']);
+    expect(() => del(s, 'a')).toThrow(/prerequisito di b/);
+    del(s, 'b');
+    del(s, 'a');
+  });
+
+  it('refuses once a patrol has started, even with nothing submitted', () => {
+    const s = fixture();
+    add(s);
+    unlock(s);
+    execute(s, cr, { type: 'startSkill', skillId: 'a', targetId: 'p1' });
+    expect(() => del(s, 'a')).toThrow(/prove o allegati/);
+  });
+
+  it('serializes against the catalogue', () => {
+    expect(needsGlobalLock({ type: 'deleteSkill', skillId: 'a' })).toBe(true);
+  });
+});
 describe('skill PDF', () => {
   const doc = { id: 'f-doc', name: 'guida.pdf', size: 1234 };
 

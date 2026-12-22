@@ -8,7 +8,7 @@
 // skills at once, so a batch would apply skill by skill and could half-fail, leaving the
 // catalogue in a state the admin never asked for. The cost is a bumped `revision` per edit,
 // which is only bookkeeping.
-import { useActionState, useEffect, useMemo, useState } from 'react';
+import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Controls,
   Handle,
@@ -23,6 +23,7 @@ import '@xyflow/react/dist/style.css';
 import {
   addPrerequisiteAction,
   createSkillAction,
+  deleteSkillAction,
   removePrerequisiteAction,
   saveSkillMetaAction,
   type ActionResult,
@@ -221,6 +222,15 @@ export function SkillEditor({
 
             {/* Keyed so switching selection resets the uncontrolled inputs to the new skill. */}
             <SkillMetaForm key={selected.id} skill={selected} />
+
+            {selected.scope === 'patrol' && (
+              <DeleteSkill
+                key={`delete-${selected.id}`}
+                skillId={selected.id}
+                title={selected.title}
+                onDeleted={() => setSelectedId(undefined)}
+              />
+            )}
           </>
         ) : (
           <>
@@ -233,6 +243,58 @@ export function SkillEditor({
         )}
       </aside>
     </div>
+  );
+}
+
+// For catalogue set-up: the server refuses while the skill has proofs, attachments or dependent
+// skills, and its message says which. The two initial skills are not offered at all.
+function DeleteSkill({
+  skillId,
+  title,
+  onDeleted,
+}: {
+  skillId: string;
+  title: string;
+  onDeleted: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function remove() {
+    setBusy(true);
+    setError(undefined);
+    const result = await deleteSkillAction(skillId).catch(() => ({
+      error: 'Eliminazione non riuscita.',
+    }));
+    setBusy(false);
+    dialog.current?.close();
+    if (result.error) setError(result.error);
+    else onDeleted();
+  }
+
+  return (
+    <section style={{ marginTop: '1.5rem' }}>
+      <button type="button" data-variant="danger" onClick={() => dialog.current?.showModal()}>
+        Elimina skill…
+      </button>
+      {error && <p className="error">{error}</p>}
+      <dialog ref={dialog} aria-labelledby={`delete-${skillId}`}>
+        <h3 id={`delete-${skillId}`}>Eliminare «{title}»?</h3>
+        <p>
+          La skill e i suoi form spariscono dal catalogo. Non si può annullare. È possibile solo
+          finché nessuna pattuglia ha iniziato a lavorarci e nessun’altra skill la richiede.
+        </p>
+        <div className="row">
+          <button type="button" data-variant="danger" onClick={remove} disabled={busy}>
+            {busy ? 'Eliminazione…' : 'Sì, elimina'}
+          </button>
+          <button type="button" data-variant="ghost" onClick={() => dialog.current?.close()}>
+            Annulla
+          </button>
+        </div>
+      </dialog>
+    </section>
   );
 }
 

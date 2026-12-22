@@ -265,6 +265,38 @@ suite('real PostgreSQL persistence and concurrency', () => {
     expect(after.forms.map((f) => f.id)).toEqual(before.forms.map((f) => f.id));
     expect(after.revision).toBe(before.revision + 1);
   });
+  // The forms rows reference the skill, so the skill row can only go after them: deletions run
+  // children first. In memory this cannot fail; only a real foreign key catches the order.
+  it('deletes a skill together with its current and retired form rows', async () => {
+    const draft = {
+      id: 'da-eliminare',
+      title: 'Da eliminare',
+      description: '',
+      scope: 'patrol' as const,
+      prerequisites: [],
+      public: false,
+      forms: [
+        {
+          color: 'blue' as const,
+          title: 'Prima',
+          fields: [{ id: 'testo', label: 'Testo', type: 'text' as const, required: true }],
+        },
+      ],
+    };
+    await db.mutate((s) => execute(s, actor, { type: 'saveSkill', skill: draft }));
+    await db.mutate((s) =>
+      execute(s, actor, {
+        type: 'saveSkill',
+        skill: { ...draft, forms: [{ ...draft.forms[0], title: 'Seconda' }] },
+      }),
+    );
+    await db.mutate((s) => execute(s, actor, { type: 'deleteSkill', skillId: draft.id }));
+    expect((await db.readState()).skills.some((k) => k.id === draft.id)).toBe(false);
+    const { rows } = await db.pool.query('SELECT count(*)::int AS n FROM forms WHERE skill_id=$1', [
+      draft.id,
+    ]);
+    expect(rows[0].n).toBe(0);
+  });
   it('serializes simultaneous duplicate patrol creation', async () => {
     const results = await Promise.allSettled(
       Array.from({ length: 8 }, () =>
