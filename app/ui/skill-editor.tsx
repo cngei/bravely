@@ -70,8 +70,17 @@ function EditorNode({ data, selected }: NodeProps<Node<EditorData>>) {
 
 const nodeTypes = { editorSkill: EditorNode };
 
-export function SkillEditor({ skills, edges }: { skills: EditorSkill[]; edges: EditorEdge[] }) {
-  const [selectedId, setSelectedId] = useState<string>();
+export function SkillEditor({
+  skills,
+  edges,
+  initialSelectedId,
+}: {
+  skills: EditorSkill[];
+  edges: EditorEdge[];
+  /** From ?skill=, e.g. on the way back from editing that skill's forms. */
+  initialSelectedId?: string;
+}) {
+  const [selectedId, setSelectedId] = useState<string | undefined>(initialSelectedId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();

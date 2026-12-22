@@ -7,6 +7,7 @@
 // unique field ids within a form, minFiles <= maxFiles — and its messages
 // are shown as they come back.
 import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { Field, SkillForm, SkillFormDraft } from '@/lib/model';
 import { saveSkillFormsAction } from '@/app/actions';
 
@@ -72,6 +73,7 @@ export function FormBuilder({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
+  const router = useRouter();
   const counter = useRef(0);
   const nextKey = () => `new-${++counter.current}`;
 
@@ -182,7 +184,11 @@ export function FormBuilder({
     try {
       const result = await saveSkillFormsAction(skillId, toPayload(forms));
       if (result.error) setError(result.error);
-      else setSaved(true);
+      else {
+        setSaved(true);
+        // Back to the catalogue with this skill still open, so the admin carries on from there.
+        router.push(`/admin?skill=${encodeURIComponent(skillId)}`);
+      }
     } catch {
       setError('Salvataggio non riuscito.');
     } finally {

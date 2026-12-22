@@ -16,7 +16,17 @@ import type { Role } from '@/lib/model';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Amministrazione · Bravely' };
 
-export default async function AdminPage() {
+// Only a string is passed on; an unknown id simply selects nothing.
+async function selectedSkill(searchParams: Promise<{ skill?: string | string[] }>) {
+  const { skill } = await searchParams;
+  return typeof skill === 'string' ? skill : undefined;
+}
+
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ skill?: string | string[] }>;
+}) {
   try {
     const actor = await currentActor();
     // UX gate only: execute() rejects a non-admin saveSkill regardless of what is rendered.
@@ -45,6 +55,7 @@ export default async function AdminPage() {
         <Header nav={nav} />
         <h2>Albero delle skill</h2>
         <SkillEditor
+          initialSelectedId={await selectedSkill(searchParams)}
           skills={state.skills.map((skill) => ({
             id: skill.id,
             title: skill.title,
