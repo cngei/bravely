@@ -52,7 +52,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   // Removes the reference only. Attaching is not a command: it goes through POST /api/skill-docs,
   // which writes the bytes itself — a command could point `document` at any file id, including a
   // patrol's attachments, and sidestep canReadUpload.
-  z.object({ type: z.literal('clearSkillDocument'), skillId: id }).strict(),
+  z.object({ type: z.literal('removeSkillDocument'), skillId: id, documentId: id }).strict(),
   z
     .object({
       type: z.literal('saveExternalUser'),
@@ -103,7 +103,7 @@ export type Command = z.infer<typeof commandSchema>;
 //   deleteSkill   same graph as saveSkill: a concurrent save could make the deleted skill a
 //                 prerequisite, or a concurrent start could give it its first proof, after the
 //                 checks here ran.
-//   clearSkillDocument  not an invariant but a lost update: saveSkill rewrites the whole skill
+//   removeSkillDocument  not an invariant but a lost update: saveSkill rewrites the whole skill
 //                 row, document included, from the state it loaded. Unserialized, a save racing a
 //                 removal (or an upload in POST /api/skill-docs, which locks for the same reason)
 //                 would write the stale document back.
@@ -131,18 +131,18 @@ const SERIALIZED = new Set<Command['type']>([
   'createPatrol',
   'saveSkill',
   'deleteSkill',
-  'clearSkillDocument',
+  'removeSkillDocument',
   'joinPatrol',
   'publishEvidence',
   'reviewEvidence',
 ]);
 export const needsGlobalLock = (command: Command) => SERIALIZED.has(command.type);
 
-// The editable part of a skill, shaped for saveSkill. `revision`, the form ids and `document` are
+// The editable part of a skill, shaped for saveSkill. `revision`, the form ids and `documents` are
 // assigned by the server and rejected by the strict schema, so they are dropped here. Nothing is
-// lost: saveSkill gives an unchanged form back its previous id and keeps the existing document.
+// lost: saveSkill gives an unchanged form back its previous id and keeps the existing documents.
 export function skillDraftOf(skill: Skill): SkillDraft {
-  const { revision: _revision, document: _document, forms, ...payload } = skill;
+  const { revision: _revision, documents: _documents, forms, ...payload } = skill;
   return {
     ...payload,
     forms: forms.map(({ id: _formId, skillId: _skillId, ...form }) => form),

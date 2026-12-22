@@ -2,7 +2,8 @@ import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { FormBuilder } from '../../ui/form-builder';
-import { SkillDocument } from '../../ui/skill-document';
+import { SkillDocuments } from '../../ui/skill-document';
+import { MAX_SKILL_DOCUMENTS } from '@/lib/domain';
 import { Banner } from '../../ui/banner';
 import { Nav } from '../../ui/nav';
 import { managementAlerts, type ManagementAlerts } from '@/lib/notifications';
@@ -42,7 +43,7 @@ export default async function SkillFormsPage({ params }: { params: Promise<{ ski
           solo un’etichetta, e cosa chiede il form lo dice il titolo. Le domande possono chiedere
           una risposta testuale oppure il caricamento di immagini e video.
         </p>
-        <SkillDocument skillId={skill.id} document={skill.document} />
+        <SkillDocuments skillId={skill.id} documents={skill.documents} max={MAX_SKILL_DOCUMENTS} />
         <FormBuilder skillId={skill.id} skillTitle={skill.title} initialForms={skill.forms} />
       </main>
     );

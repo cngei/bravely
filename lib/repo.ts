@@ -51,7 +51,7 @@ type SkillRow = {
   public: boolean;
   revision: number;
   form_ids: string[];
-  document: SkillDocument | null;
+  documents: SkillDocument[];
 };
 
 export async function load(db: Db): Promise<State> {
@@ -75,7 +75,7 @@ export async function load(db: Db): Promise<State> {
   }>(db, 'SELECT subject, name, role, troop_ids FROM external_users ORDER BY subject');
   const skillRows = await select<SkillRow>(
     db,
-    'SELECT id, title, description, scope, prerequisites, public, revision, form_ids, document FROM skills ORDER BY id',
+    'SELECT id, title, description, scope, prerequisites, public, revision, form_ids, documents FROM skills ORDER BY id',
   );
   const formRows = await select<FormRow>(
     db,
@@ -134,7 +134,7 @@ export async function load(db: Db): Promise<State> {
       public: r.public,
       revision: r.revision,
       forms: r.form_ids.map((id) => forms.get(id)).filter((f): f is SkillForm => f !== undefined),
-      document: r.document ?? undefined,
+      documents: r.documents,
     })),
     retiredForms: [...forms.values()].filter((f) => !current.has(f.id)),
     evidence: evidenceRows.map((r) => ({
@@ -289,7 +289,7 @@ export async function save(db: Db, before: State, after: State) {
         public: k.public,
         revision: k.revision,
         form_ids: json(k.forms.map((f) => f.id)),
-        document: k.document === undefined ? null : json(k.document),
+        documents: json(k.documents),
       }),
       before.skills,
       after.skills,

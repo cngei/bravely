@@ -44,7 +44,7 @@ Per altre organizzazioni, un amministratore crea un reparto esterno (`createTroo
 - Tutte le skill di pattuglia dipendono implicitamente dalle due iniziali, oltre che dai prerequisiti espliciti e transitivi. Grafo aciclico, riferimenti esistenti e identificatori dei campi unici dentro ogni form sono verificati sul server.
 - Fino a **otto form** per skill, blu e ambra in qualunque combinazione. Il colore è solo un'etichetta: ogni form può chiedere testo, file multipli o entrambi, e cosa chiede lo dice il titolo scelto dall'admin. La prova indica il form compilato per id (`formId`); validazione dei campi obbligatori e della proprietà dei file. Una sola approvazione consegue la skill.
 - All'invio la pattuglia può aggiungere un **commento** libero per chi verifica, fuori dalle domande del form. Vale per quell'invio: un reinvio senza commento cancella quello precedente.
-- Ogni skill può avere un **PDF esplicativo** (uno, fino a 10 MiB), caricato e sostituito dall'admin, scaricabile da chiunque sia attivo anche se la skill è bloccata. Salvare la skill dal pannello non lo cancella; rimuoverlo toglie il riferimento, i byte restano.
+- Ogni skill può avere **più PDF esplicativi** (fino a 10, 10 MiB ciascuno), aggiunti e rimossi uno per uno dall'admin, scaricabili da chiunque sia attivo anche se la skill è bloccata. Salvare la skill dal pannello non li cancella; rimuoverne uno toglie il riferimento, i byte restano.
 - Inizio lavoro idempotente con timestamp, anche prima di risposte o file. Il primo upload/invio registra automaticamente l'inizio se non già segnato.
 - Stati delle prove: `started`, `pending`, `approved`, `rejected`. `started` è lo stato di lavoro prima dell'invio; gli altri tre corrispondono a Da verificare, Verificata e Rigettata.
 - Una prova approvata è immutabile fino a un rigetto motivato. Il nuovo invio, anche con un altro form, torna in attesa. Di ogni prova si conservano timestamp, autore e revisore, l'ultima motivazione e il form esatto a cui ha risposto; i giri precedenti di una prova reinviata non vengono conservati, i loro allegati sì.
@@ -65,10 +65,10 @@ Tutte le API richiedono il cookie di sessione `HttpOnly`. Nessun token viene res
 | GET    | `/api/skills/:id`                              | Skill, numero ed elenco delle pattuglie che l'hanno conseguita, documentazioni consentite e URL file    |
 | GET    | `/api/evidence/:id`                            | Prova e risposte se autorizzate                                                                         |
 | GET    | `/api/files/:id`                               | File binario con controllo di accesso, mai URL pubblico                                                 |
-| GET    | `/api/skill-docs/:skillId`                     | PDF esplicativo della skill, per chiunque sia attivo, anche su skill bloccata                           |
+| GET    | `/api/skill-docs/:skillId/:documentId`         | Un PDF esplicativo della skill, per chiunque sia attivo, anche su skill bloccata                        |
 | POST   | `/api/commands`                                | Comando JSON; restituisce l'entità risultante                                                           |
 | POST   | `/api/files?skillId=...&targetId=...&name=...` | Corpo binario del file; restituisce metadati e ID da inserire nelle risposte del form                   |
-| POST   | `/api/skill-docs?skillId=...&name=...`         | Solo admin: corpo binario del PDF; lo associa alla skill sostituendo quello precedente                  |
+| POST   | `/api/skill-docs?skillId=...&name=...`         | Solo admin: corpo binario del PDF; lo aggiunge a quelli della skill                                     |
 | GET    | `/auth/login`                                  | Avvia il login Keycloak                                                                                 |
 | GET    | `/auth/callback`                               | Callback OIDC verificato                                                                                |
 | POST   | `/auth/logout`                                 | Chiude la sessione Bravely                                                                              |
@@ -193,10 +193,10 @@ Comandi riservati all'amministratore:
 ```
 
 ```json
-{ "type": "clearSkillDocument", "skillId": "ID_SKILL" }
+{ "type": "removeSkillDocument", "skillId": "ID_SKILL", "documentId": "ID_DOCUMENTO" }
 ```
 
-Il PDF di una skill si carica inviando i byte (non multipart) a `/api/skill-docs?skillId=...&name=...`: solo PDF riconosciuti dai byte (`%PDF-`), fino a 10 MiB.
+Ogni PDF di una skill si carica inviando i byte (non multipart) a `/api/skill-docs?skillId=...&name=...`: solo PDF riconosciuti dai byte (`%PDF-`), fino a 10 MiB.
 
 ```json
 {
@@ -232,7 +232,7 @@ Fino alla prima versione l'aggregato era un **unico documento JSONB** su una rig
 `execute()` è rimasta una funzione pura sull'intero `State`: `lib/repo.ts` lo carica dalle tabelle, il reducer lo muta, e `save()` riscrive **la differenza**. Due conseguenze da conoscere prima di toccare quel file:
 
 - **I form sono immutabili per id.** Modificare le domande inserisce una riga nuova e ritira la precedente, così una prova continua a mostrare le domande a cui ha davvero risposto. È il meccanismo che ha sostituito la copia del form dentro ogni prova.
-- **Solo alcuni comandi serializzano**, e la lista con il motivo di ciascuno sta in `lib/commands.ts`: `createPatrol` e `saveSkill` impongono un invariante che attraversa più righe; `clearSkillDocument` (e il caricamento del PDF) per non far riscrivere a un `saveSkill` concorrente il documento vecchio; `publishEvidence` e `reviewEvidence` insieme, perché una revoca in corsa con una pubblicazione non venga sovrascritta; `joinPatrol` perché legge persone e pattuglie per decidere. Per l'unicità delle prove ci pensa `UNIQUE (skill_id, target_id)`.
+- **Solo alcuni comandi serializzano**, e la lista con il motivo di ciascuno sta in `lib/commands.ts`: `createPatrol` e `saveSkill` impongono un invariante che attraversa più righe; `removeSkillDocument` (e il caricamento dei PDF) per non far riscrivere a un `saveSkill` concorrente il documento vecchio; `publishEvidence` e `reviewEvidence` insieme, perché una revoca in corsa con una pubblicazione non venga sovrascritta; `joinPatrol` perché legge persone e pattuglie per decidere. Per l'unicità delle prove ci pensa `UNIQUE (skill_id, target_id)`.
 
 Sessioni opache, casuali, hashate nel database e cookie `HttpOnly`/`SameSite=Lax`; token cifrati a riposo con AES-GCM. Code flow verificato dalla libreria `openid-client` con state, nonce e PKCE. Le sessioni scadono insieme al token di accesso (massimo un'ora): un nuovo login può riutilizzare la sessione SSO Keycloak. Questa versione non rinnova automaticamente i token; uscire da Bravely non chiude la sessione SSO globale. In produzione servono HTTPS per app e issuer e un segreto dedicato; il client può essere confidential tramite `KEYCLOAK_CLIENT_SECRET`.
 

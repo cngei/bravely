@@ -46,7 +46,7 @@ export interface GraphNode {
   reason?: string;
   /** Only for pending evidence. */
   waitingSeconds?: number;
-  hasDocument?: boolean;
+  documents: { id: string; name: string }[];
   /** Public skill: once approved and published, other patrols can read the proof. */
   shareable?: boolean;
   x: number;
@@ -185,7 +185,7 @@ export function SkillGraph({
         hasEvidence: open.hasEvidence,
         reason: open.reason,
         waitingSeconds: open.waitingSeconds,
-        hasDocument: open.hasDocument,
+        documents: open.documents,
         shareable: open.shareable,
       }
     : null;

@@ -12,6 +12,7 @@
 // Everything shown here is already in the client payload, so the sheet opens instantly with no
 // spinner. Anything that needs a server read — who else earned the skill, other patrols'
 // documentation, the answers already accepted — lives behind the link at the bottom.
+import { DocumentLinks } from './document-links';
 import { useEffect, useRef } from 'react';
 import type { SkillForm } from '@/lib/model';
 import { EvidenceForm } from './evidence-form';
@@ -34,8 +35,8 @@ export interface SheetSkill {
   hasEvidence: boolean;
   reason?: string;
   waitingSeconds?: number;
-  /** Whether the skill has an explanatory PDF; the link is the only thing the sheet needs. */
-  hasDocument?: boolean;
+  /** The skill's explanatory PDFs; a name and an id are all a link needs. */
+  documents: { id: string; name: string }[];
   /** Public skill: once approved and published, other patrols can read the proof. */
   shareable?: boolean;
 }
@@ -127,13 +128,7 @@ function Body({
       </div>
 
       {skill.description && <p>{skill.description}</p>}
-      {skill.hasDocument && (
-        <p>
-          <a href={`/api/skill-docs/${encodeURIComponent(skill.id)}`}>
-            Scarica la spiegazione completa (PDF)
-          </a>
-        </p>
-      )}
+      <DocumentLinks skillId={skill.id} documents={skill.documents} />
 
       {skill.status === 'pending' && skill.waitingSeconds !== undefined && (
         <p className="muted">In attesa di verifica {waiting(skill.waitingSeconds)}.</p>

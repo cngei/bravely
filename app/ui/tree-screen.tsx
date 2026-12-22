@@ -104,7 +104,7 @@ export function TreeScreen({
             // here rather than in the browser so the rule never ships to the client.
             canSubmit: node.skill.scope === 'patrol' || role !== 'explorer',
             hasEvidence: evidence !== undefined,
-            hasDocument: node.skill.document !== undefined,
+            documents: node.skill.documents.map(({ id, name }) => ({ id, name })),
             shareable: node.skill.public,
             // The pip shows which form colour the patrol actually chose.
             color: evidence?.form?.color,

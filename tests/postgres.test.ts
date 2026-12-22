@@ -99,7 +99,10 @@ suite('real PostgreSQL persistence and concurrency', () => {
             prerequisites: [],
             public: true,
             revision: 3,
-            document: { id: randomUUID(), name: 'spiegazione.pdf', size: 123456 },
+            documents: [
+              { id: randomUUID(), name: 'spiegazione.pdf', size: 123456 },
+              { id: randomUUID(), name: 'schede.pdf', size: 7890 },
+            ],
             forms: [
               { id: 'k1:blue:r3', skillId: 'k1', color: 'blue', title: 'Blu', fields: [field] },
               { id: 'k1:amber:r3', skillId: 'k1', color: 'amber', title: 'Ambra', fields: [media] },
@@ -113,6 +116,7 @@ suite('real PostgreSQL persistence and concurrency', () => {
             prerequisites: ['k1'],
             public: false,
             revision: 1,
+            documents: [],
             forms: [
               { id: 'k2:blue:r1', skillId: 'k2', color: 'blue', title: 'Blu', fields: [field] },
             ],
@@ -432,7 +436,13 @@ suite('real PostgreSQL persistence and concurrency', () => {
         }),
         { params: Promise.resolve({ path: ['skill-docs'] }) },
       );
-    const get = () =>
+    // The document id comes back from the upload; the two-segment link serves the first PDF.
+    let documentId = '';
+    const get = (id = documentId) =>
+      routes.GET(new Request(`http://localhost:3000/api/skill-docs/initial-2/${id}`), {
+        params: Promise.resolve({ path: ['skill-docs', 'initial-2', id] }),
+      });
+    const getFirst = () =>
       routes.GET(new Request('http://localhost:3000/api/skill-docs/initial-2'), {
         params: Promise.resolve({ path: ['skill-docs', 'initial-2'] }),
       });
@@ -462,7 +472,13 @@ suite('real PostgreSQL persistence and concurrency', () => {
     // Upload: a leader is refused, a non-PDF is refused, the admin's PDF goes in.
     expect((await as(leader, () => post(pdf))).status).toBe(403);
     expect((await post(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).status).toBe(415);
-    expect((await post(pdf)).status).toBe(201);
+    const created = await post(pdf);
+    expect(created.status).toBe(201);
+    const body = await created.json();
+    documentId = body.id;
+    expect(body.url).toBe(`/api/skill-docs/initial-2/${documentId}`);
+    expect((await getFirst()).status).toBe(200);
+    expect((await get('unknown')).status).toBe(404);
 
     // Download: any active actor, with the defensive headers; an unassigned explorer is not one.
     const res = await as(leader, get);
@@ -490,12 +506,15 @@ suite('real PostgreSQL persistence and concurrency', () => {
         },
       }),
     );
-    expect((await db.readState()).skills.find((k) => k.id === 'initial-2')?.document?.name).toBe(
-      'guida.pdf',
-    );
+    expect(
+      (await db.readState()).skills.find((k) => k.id === 'initial-2')?.documents.map((d) => d.name),
+    ).toEqual(['guida.pdf']);
     expect((await get()).status).toBe(200);
 
-    await db.mutate((s) => execute(s, actor, { type: 'clearSkillDocument', skillId: 'initial-2' }));
+    await db.mutate((s) =>
+      execute(s, actor, { type: 'removeSkillDocument', skillId: 'initial-2', documentId }),
+    );
     expect((await get()).status).toBe(404);
+    expect((await getFirst()).status).toBe(404);
   });
 });

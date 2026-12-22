@@ -6,6 +6,7 @@
 // missing prerequisites, their own evidence — and skillDetail() gives the cross-patrol view, whose
 // privacy rules (canReadEvidence / canReadUpload) already live in the domain and are not repeated
 // here. Until now skillDetail() was reachable only through GET /api/skills/:id.
+import { DocumentLinks } from '../../ui/document-links';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
 import { dashboard, skillDetail } from '@/lib/domain';
@@ -66,13 +67,7 @@ export default async function SkillDetailPage({
           </p>
         )}
         {detail.skill.description && <p>{detail.skill.description}</p>}
-        {detail.skill.document && (
-          <p>
-            <a href={`/api/skill-docs/${encodeURIComponent(detail.skill.id)}`}>
-              Scarica la spiegazione completa (PDF)
-            </a>
-          </p>
-        )}
+        <DocumentLinks skillId={detail.skill.id} documents={detail.skill.documents} />
 
         {/* Reuses the dashboard card, so the form, the start button and the submitted answers
             behave identically here — including the read-only mode when locked. */}

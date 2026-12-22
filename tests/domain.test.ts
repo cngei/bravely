@@ -9,6 +9,7 @@ import {
   canReadUpload,
   formById,
   attachSkillDocument,
+  MAX_SKILL_DOCUMENTS,
 } from '../lib/domain';
 import { commandSchema, needsGlobalLock, skillDraftOf } from '../lib/commands';
 import { validateDocument, validateMedia } from '../lib/files';
@@ -443,28 +444,55 @@ describe('deleting a skill', () => {
 });
 describe('skill PDF', () => {
   const doc = { id: 'f-doc', name: 'guida.pdf', size: 1234 };
+  const other = { id: 'f-doc-2', name: 'schede.pdf', size: 99 };
+  const docs = (s: State) => s.skills.find((k) => k.id === 'a')!.documents;
 
-  it('only the admin attaches or removes it', () => {
+  it('only the admin attaches or removes one', () => {
     const s = fixture();
     add(s);
     expect(() => attachSkillDocument(s, cr, 'a', doc)).toThrow();
     attachSkillDocument(s, admin, 'a', doc);
-    expect(() => execute(s, cr, { type: 'clearSkillDocument', skillId: 'a' })).toThrow();
-    execute(s, admin, { type: 'clearSkillDocument', skillId: 'a' });
-    expect(s.skills.find((k) => k.id === 'a')?.document).toBeUndefined();
+    const remove = { type: 'removeSkillDocument' as const, skillId: 'a', documentId: doc.id };
+    expect(() => execute(s, cr, remove)).toThrow();
+    execute(s, admin, remove);
+    expect(docs(s)).toEqual([]);
   });
 
-  it('survives a saveSkill, which never carries it', () => {
+  it('adds each upload after the others and removes only the one named', () => {
     const s = fixture();
     add(s);
     attachSkillDocument(s, admin, 'a', doc);
+    attachSkillDocument(s, admin, 'a', other);
+    expect(docs(s)).toEqual([doc, other]);
+    execute(s, admin, { type: 'removeSkillDocument', skillId: 'a', documentId: doc.id });
+    expect(docs(s)).toEqual([other]);
+    expect(() =>
+      execute(s, admin, { type: 'removeSkillDocument', skillId: 'a', documentId: 'nope' }),
+    ).toThrow(/non trovato/);
+  });
+
+  it('stops at MAX_SKILL_DOCUMENTS', () => {
+    const s = fixture();
     add(s);
-    expect(s.skills.find((k) => k.id === 'a')?.document).toEqual(doc);
+    for (let i = 0; i < MAX_SKILL_DOCUMENTS; i++)
+      attachSkillDocument(s, admin, 'a', { ...doc, id: `f-${i}` });
+    expect(() => attachSkillDocument(s, admin, 'a', { ...doc, id: 'f-extra' })).toThrow(
+      /Al massimo/,
+    );
+  });
+
+  it('survive a saveSkill, which never carries them', () => {
+    const s = fixture();
+    add(s);
+    attachSkillDocument(s, admin, 'a', doc);
+    attachSkillDocument(s, admin, 'a', other);
+    add(s);
+    expect(docs(s)).toEqual([doc, other]);
   });
 
   // The admin panel edits a skill by re-sending it. With a PDF attached, `document` used to ride
   // along and the strict schema turned every edit into «Dati non validi».
-  it('does not block editing a skill that has one', () => {
+  it('do not block editing a skill that has them', () => {
     const s = fixture();
     add(s);
     attachSkillDocument(s, admin, 'a', doc);
@@ -476,7 +504,7 @@ describe('skill PDF', () => {
     execute(s, admin, command);
     const saved = s.skills.find((k) => k.id === 'a')!;
     expect(saved.title).toBe('Rinominata');
-    expect(saved.document).toEqual(doc);
+    expect(saved.documents).toEqual([doc]);
   });
 
   it('is not settable through the command schema', () => {
@@ -496,7 +524,7 @@ describe('skill PDF', () => {
             fields: [{ id: 't', label: 'T', type: 'text', required: true }],
           },
         ],
-        document: doc,
+        documents: [doc],
       },
     });
     expect(parsed.success).toBe(false);

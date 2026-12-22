@@ -48,12 +48,20 @@ function admin(a: Actor) {
 }
 /** For routes that must refuse before reading a large body. execute() still re-checks. */
 export const requireAdmin = admin;
+/** Most PDFs one skill may carry. */
+export const MAX_SKILL_DOCUMENTS = 10;
 /** Called by POST /api/skill-docs once the bytes are in `files`, inside the same transaction. Not a
-    command, so a caller cannot aim it at a file it did not just upload. */
+    command, so a caller cannot aim it at a file it did not just upload. Adds, never replaces. */
 export function attachSkillDocument(s: State, a: Actor, skillId: string, document: SkillDocument) {
   admin(a);
   const skill = skillById(s, skillId);
-  skill.document = document;
+  assert(
+    skill.documents.length < MAX_SKILL_DOCUMENTS,
+    409,
+    'TOO_MANY_DOCUMENTS',
+    `Al massimo ${MAX_SKILL_DOCUMENTS} PDF per skill.`,
+  );
+  skill.documents.push(document);
   return skill;
 }
 export function skillById(s: State, id: string): Skill {
@@ -316,14 +324,14 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
       // A colour dropped from the catalogue entirely: its form still has proofs pointing at it.
       for (const p of old?.forms ?? []) if (!forms.some((f) => f.id === p.id)) retired.set(p.id, p);
 
-      // `document` is server-assigned and outside saveSkill's schema, so the admin form never sends
-      // it back. Without carrying it forward, every save of a title or description would delete
-      // the skill's PDF, silently.
+      // `documents` are server-assigned and outside saveSkill's schema, so the admin form never
+      // sends them back. Without carrying them forward, every save of a title or description would
+      // delete the skill's PDFs, silently.
       const skill: Skill = {
         ...c.skill,
         forms,
         revision,
-        ...(old?.document ? { document: old.document } : {}),
+        documents: old?.documents ?? [],
       };
       const next = s.skills.filter((k) => k.id !== skill.id).concat(skill);
       validateGraph(next);
@@ -530,14 +538,20 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
       );
       s.skills = s.skills.filter((k) => k.id !== skill.id);
       s.retiredForms = s.retiredForms.filter((f) => f.skillId !== skill.id);
-      // The PDF bytes stay in `files`, as for clearSkillDocument.
+      // The PDF bytes stay in `files`, as for removeSkillDocument.
       return skill;
     }
-    case 'clearSkillDocument': {
+    case 'removeSkillDocument': {
       admin(a);
       const skill = skillById(s, c.skillId);
+      assert(
+        skill.documents.some((d) => d.id === c.documentId),
+        404,
+        'NOT_FOUND',
+        'Documento non trovato.',
+      );
       // The bytes stay in `files`: nothing in this domain deletes files, uploads included.
-      delete skill.document;
+      skill.documents = skill.documents.filter((d) => d.id !== c.documentId);
       return skill;
     }
     default: {

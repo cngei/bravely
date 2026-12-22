@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import { currentActor } from '@/lib/service';
 import { pool, mutate, readState } from '@/lib/db';
 import { checkOrigin } from '@/lib/auth';
+import { skillDocumentUrl } from '@/lib/links';
 import { AppError, assert } from '@/lib/errors';
 import {
   active,
@@ -90,8 +91,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
     // The skill's PDF, for any active actor — including on a locked skill, since explaining a
     // skill before it is attempted is the document's whole point. Authentication and the patrol
     // assignment gate above (currentActor + active) still apply.
-    if (path.length === 2 && path[0] === 'skill-docs') {
-      const doc = skillById(s, path[1]).document;
+    // /api/skill-docs/:skillId/:documentId; the two-segment form still serves the first PDF, for
+    // links made when a skill had only one.
+    if ((path.length === 2 || path.length === 3) && path[0] === 'skill-docs') {
+      const { documents } = skillById(s, path[1]);
+      const doc = path.length === 3 ? documents.find((d) => d.id === path[2]) : documents[0];
       assert(doc, 404, 'NOT_FOUND', 'Documento non trovato.');
       const { rows } = await pool.query('SELECT data FROM files WHERE id=$1', [doc.id]);
       assert(rows[0], 404, 'NOT_FOUND', 'Documento non trovato.');
@@ -184,12 +188,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
       validateDocument(bytes);
       return json(
         // Serialized like saveSkill, which rewrites the whole skill row from the state it loaded:
-        // racing it unlocked, one of the two would write a stale `document` back.
+        // racing it unlocked, one of the two would write a stale `documents` back.
         await mutate(async (s, client) => {
           const document = { id: randomUUID(), name: safeName(name), size: bytes.length };
           await client.query('INSERT INTO files VALUES($1,$2)', [document.id, bytes]);
           attachSkillDocument(s, a, skillId, document);
-          return { ...document, url: `/api/skill-docs/${encodeURIComponent(skillId)}` };
+          return { ...document, url: skillDocumentUrl(skillId, document.id) };
         }, true),
         201,
       );

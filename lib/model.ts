@@ -55,8 +55,11 @@ export interface SkillForm {
 // whether a proof keeps answering the old questions or the new ones. Matches the shape
 // commandSchema accepts for saveSkill.
 export type SkillFormDraft = Omit<SkillForm, 'id' | 'skillId'>;
-/** A skill as submitted: no revision (the domain bumps it) and no form ids (the domain mints them). */
-export type SkillDraft = Omit<Skill, 'revision' | 'forms'> & { forms: SkillFormDraft[] };
+/** A skill as submitted: no revision (the domain bumps it), no form ids (the domain mints them)
+    and no documents (uploaded on their own, see POST /api/skill-docs). */
+export type SkillDraft = Omit<Skill, 'revision' | 'forms' | 'documents'> & {
+  forms: SkillFormDraft[];
+};
 export interface Skill {
   id: string;
   title: string;
@@ -66,9 +69,9 @@ export interface Skill {
   forms: SkillForm[];
   public: boolean;
   revision: number;
-  /** Explanatory PDF, bytes in `files`. Server-assigned: saveSkill must carry it forward, because
-      the admin form never sends it back. */
-  document?: SkillDocument;
+  /** Explanatory PDFs in upload order, bytes in `files`. Server-assigned: saveSkill must carry
+      them forward, because the admin form never sends them back. */
+  documents: SkillDocument[];
 }
 export interface SkillDocument {
   id: string;
@@ -137,12 +140,8 @@ export interface State {
 // among those of its colour: without it two blue forms minted in the same revision would collide
 // on the primary key of `forms`. Ids minted before the index existed (<skill>:<colour>:r<n>) stay
 // as they are — they are only ever looked up, never reconstructed.
-export const formId = (
-  skillId: string,
-  color: 'blue' | 'amber',
-  revision: number,
-  index: number,
-) => `${skillId}:${color}:r${revision}:${index}`;
+export const formId = (skillId: string, color: 'blue' | 'amber', revision: number, index: number) =>
+  `${skillId}:${color}:r${revision}:${index}`;
 /** Diff base for a first write: everything in a State, empty. */
 export const emptyState = (): State => ({
   troops: [],
@@ -179,6 +178,7 @@ export function initialState(): State {
       forms: [form(`initial-${n}`)],
       public: false,
       revision: 1,
+      documents: [],
     })),
     retiredForms: [],
     evidence: [],

@@ -23,6 +23,7 @@ const skill = (
   forms: [form],
   public: true,
   revision: 1,
+  documents: [],
 });
 
 // Drawn as it appears on screen — the trunk at the bottom, growing upwards:
