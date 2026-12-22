@@ -4,6 +4,7 @@ import { AppError } from '@/lib/errors';
 import { FormBuilder } from '../../ui/form-builder';
 import { SkillDocuments } from '../../ui/skill-document';
 import { MAX_SKILL_DOCUMENTS } from '@/lib/domain';
+import { CORE_ACTIVITIES } from '@/lib/model';
 import { Banner } from '../../ui/banner';
 import { Nav } from '../../ui/nav';
 import { managementAlerts, type ManagementAlerts } from '@/lib/notifications';
@@ -38,13 +39,35 @@ export default async function SkillFormsPage({ params }: { params: Promise<{ ski
     return (
       <main>
         <Header title={skill.title} nav={nav} />
-        <p className="muted">
-          Ogni skill può avere fino a otto form, blu o ambra in qualunque combinazione: il colore è
-          solo un’etichetta, e cosa chiede il form lo dice il titolo. Le domande possono chiedere
-          una risposta testuale oppure il caricamento di immagini e video.
-        </p>
-        <SkillDocuments skillId={skill.id} documents={skill.documents} max={MAX_SKILL_DOCUMENTS} />
-        <FormBuilder skillId={skill.id} skillTitle={skill.title} initialForms={skill.forms} />
+        {skill.scope === 'troop' ? (
+          <>
+            <p className="muted">
+              Una skill iniziale ha sempre {CORE_ACTIVITIES} attività, senza colore. Ognuna si
+              spiega con i suoi PDF e chiede una descrizione breve di cosa è stato fatto.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="muted">
+              Ogni skill può avere fino a otto form, blu o ambra in qualunque combinazione: il
+              colore è solo un’etichetta, e cosa chiede il form lo dice il titolo. Le domande
+              possono chiedere una risposta testuale oppure il caricamento di immagini e video.
+            </p>
+            <SkillDocuments
+              skillId={skill.id}
+              documents={skill.documents}
+              max={MAX_SKILL_DOCUMENTS}
+            />
+          </>
+        )}
+        <FormBuilder
+          skillId={skill.id}
+          skillTitle={skill.title}
+          initialForms={skill.forms}
+          scope={skill.scope}
+          documents={skill.documents}
+          maxDocuments={MAX_SKILL_DOCUMENTS}
+        />
       </main>
     );
   } catch (error) {

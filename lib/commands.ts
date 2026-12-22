@@ -13,7 +13,11 @@ const field = z
   })
   .strict();
 const form = z
-  .object({ color: z.enum(['blue', 'amber']), title: label, fields: z.array(field).min(1).max(50) })
+  .object({
+    color: z.enum(['blue', 'amber']).optional(),
+    title: label,
+    fields: z.array(field).min(1).max(50),
+  })
   .strict();
 export const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('createPatrol'), troopId: id, name: label }).strict(),

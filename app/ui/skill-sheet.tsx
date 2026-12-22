@@ -36,7 +36,7 @@ export interface SheetSkill {
   reason?: string;
   waitingSeconds?: number;
   /** The skill's explanatory PDFs; a name and an id are all a link needs. */
-  documents: { id: string; name: string }[];
+  documents: { id: string; name: string; activity?: number }[];
   /** Public skill: once approved and published, other patrols can read the proof. */
   shareable?: boolean;
 }
@@ -128,7 +128,11 @@ function Body({
       </div>
 
       {skill.description && <p>{skill.description}</p>}
-      <DocumentLinks skillId={skill.id} documents={skill.documents} />
+      {/* PDFs of the whole skill here; an activity's PDFs sit with that activity below. */}
+      <DocumentLinks
+        skillId={skill.id}
+        documents={skill.documents.filter((d) => d.activity === undefined)}
+      />
 
       {skill.status === 'pending' && skill.waitingSeconds !== undefined && (
         <p className="muted">In attesa di verifica {waiting(skill.waitingSeconds)}.</p>
@@ -160,6 +164,7 @@ function Body({
             disabled={!interactive}
             disabledReason={why}
             shareable={skill.shareable}
+            documents={skill.documents}
             onSubmitted={onSubmitted}
           />
         </>
@@ -170,11 +175,17 @@ function Body({
         <>
           <h3 style={{ marginTop: '1.1rem' }}>Prove richieste</h3>
           <div className="stack">
-            {skill.forms.map((form) => (
+            {skill.forms.map((form, index) => (
               <section key={form.id} className="card" data-color={form.color}>
                 <h4 style={{ fontSize: '0.875rem', margin: 0 }}>
-                  {form.title} · {form.color === 'amber' ? 'Ambra' : 'Blu'}
+                  {form.color
+                    ? `${form.title} · ${form.color === 'amber' ? 'Ambra' : 'Blu'}`
+                    : `Attività ${index + 1} · ${form.title}`}
                 </h4>
+                <DocumentLinks
+                  skillId={skill.id}
+                  documents={skill.documents.filter((d) => d.activity === index + 1)}
+                />
                 <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.1rem' }}>
                   {form.fields.map((field) => (
                     <li key={field.id} className="muted" style={{ fontSize: '0.875rem' }}>

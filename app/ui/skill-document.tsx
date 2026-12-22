@@ -17,10 +17,18 @@ export function SkillDocuments({
   skillId,
   documents,
   max,
+  activity,
+  title = 'Documenti esplicativi',
+  embedded,
 }: {
   skillId: string;
   documents: Doc[];
   max: number;
+  /** On an initial skill, the activity these PDFs explain; uploads are filed under it. */
+  activity?: number;
+  title?: string;
+  /** Inside another card (an activity's): no card of its own. */
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -36,6 +44,7 @@ export function SkillDocuments({
       // One at a time, so a refused file names itself and the ones before it stay uploaded.
       for (const file of files) {
         const query = new URLSearchParams({ skillId, name: file.name });
+        if (activity !== undefined) query.set('activity', String(activity));
         const response = await fetch(`/api/skill-docs?${query}`, { method: 'POST', body: file });
         const body = await response.json().catch(() => undefined);
         if (!response.ok)
@@ -61,8 +70,15 @@ export function SkillDocuments({
   }
 
   return (
-    <section className="card" style={{ marginBottom: '1.5rem' }}>
-      <h3>Documenti esplicativi</h3>
+    <section
+      className={embedded ? undefined : 'card'}
+      style={embedded ? { marginTop: '1rem' } : { marginBottom: '1.5rem' }}
+    >
+      {embedded ? (
+        <h4 style={{ fontSize: '0.875rem', margin: '0 0 0.5rem' }}>{title}</h4>
+      ) : (
+        <h3>{title}</h3>
+      )}
       {documents.length ? (
         <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {documents.map((doc) => (
@@ -81,12 +97,16 @@ export function SkillDocuments({
           ))}
         </ul>
       ) : (
-        <p className="muted">Nessun PDF: la skill mostra solo la descrizione.</p>
+        <p className="muted">
+          {activity === undefined
+            ? 'Nessun PDF: la skill mostra solo la descrizione.'
+            : 'Nessun PDF per questa attività.'}
+        </p>
       )}
       <div className="row" style={{ marginTop: '0.5rem' }}>
-        <label htmlFor={`doc-${skillId}`}>Aggiungi PDF</label>
+        <label htmlFor={`doc-${skillId}-${activity ?? 0}`}>Aggiungi PDF</label>
         <input
-          id={`doc-${skillId}`}
+          id={`doc-${skillId}-${activity ?? 0}`}
           type="file"
           accept="application/pdf"
           multiple
@@ -96,7 +116,8 @@ export function SkillDocuments({
         {busy && <span className="muted">Caricamento…</span>}
       </div>
       <p className="muted">
-        Fino a {max} PDF per skill, 10 MiB ciascuno. Si scaricano anche dalle skill bloccate.
+        Fino a {max} PDF {activity === undefined ? 'per skill' : 'per attività'}, 10 MiB ciascuno.
+        Si scaricano anche dalle skill bloccate.
       </p>
       {error && <p className="error">{error}</p>}
     </section>

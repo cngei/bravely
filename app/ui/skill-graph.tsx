@@ -46,7 +46,7 @@ export interface GraphNode {
   reason?: string;
   /** Only for pending evidence. */
   waitingSeconds?: number;
-  documents: { id: string; name: string }[];
+  documents: { id: string; name: string; activity?: number }[];
   /** Public skill: once approved and published, other patrols can read the proof. */
   shareable?: boolean;
   x: number;

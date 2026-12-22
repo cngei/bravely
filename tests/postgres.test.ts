@@ -427,13 +427,17 @@ suite('real PostgreSQL persistence and concurrency', () => {
   });
   it('HTTP skill PDF: admin-only upload, gated download, kept by saveSkill, removable', async () => {
     const pdf = Buffer.from('%PDF-1.7\n%fake but correctly sniffed\n');
-    const post = (body: Buffer) =>
+    // initial-2 is an initial skill, so each PDF names the activity it explains.
+    const post = (body: Buffer, activity: string | null = '2') =>
       routes.POST(
-        new Request('http://localhost:3000/api/skill-docs?skillId=initial-2&name=guida.pdf', {
-          method: 'POST',
-          headers: { origin: 'http://localhost:3000' },
-          body: new Uint8Array(body),
-        }),
+        new Request(
+          `http://localhost:3000/api/skill-docs?skillId=initial-2&name=guida.pdf${activity === null ? '' : `&activity=${activity}`}`,
+          {
+            method: 'POST',
+            headers: { origin: 'http://localhost:3000' },
+            body: new Uint8Array(body),
+          },
+        ),
         { params: Promise.resolve({ path: ['skill-docs'] }) },
       );
     // The document id comes back from the upload; the two-segment link serves the first PDF.
@@ -472,6 +476,9 @@ suite('real PostgreSQL persistence and concurrency', () => {
     // Upload: a leader is refused, a non-PDF is refused, the admin's PDF goes in.
     expect((await as(leader, () => post(pdf))).status).toBe(403);
     expect((await post(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).status).toBe(415);
+    // On an initial skill a PDF without an activity, or with one out of range, is refused.
+    expect((await post(pdf, null)).status).toBe(400);
+    expect((await post(pdf, '4')).status).toBe(400);
     const created = await post(pdf);
     expect(created.status).toBe(201);
     const body = await created.json();
@@ -509,6 +516,9 @@ suite('real PostgreSQL persistence and concurrency', () => {
     expect(
       (await db.readState()).skills.find((k) => k.id === 'initial-2')?.documents.map((d) => d.name),
     ).toEqual(['guida.pdf']);
+    expect(
+      (await db.readState()).skills.find((k) => k.id === 'initial-2')?.documents[0].activity,
+    ).toBe(2);
     expect((await get()).status).toBe(200);
 
     await db.mutate((s) =>

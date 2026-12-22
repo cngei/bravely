@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { CORE_ACTIVITIES } from './model';
 import type {
   Actor,
   State,
@@ -48,18 +49,38 @@ function admin(a: Actor) {
 }
 /** For routes that must refuse before reading a large body. execute() still re-checks. */
 export const requireAdmin = admin;
-/** Most PDFs one skill may carry. */
+/** Most PDFs one patrol skill, or one activity of an initial skill, may carry. */
 export const MAX_SKILL_DOCUMENTS = 10;
 /** Called by POST /api/skill-docs once the bytes are in `files`, inside the same transaction. Not a
     command, so a caller cannot aim it at a file it did not just upload. Adds, never replaces. */
 export function attachSkillDocument(s: State, a: Actor, skillId: string, document: SkillDocument) {
   admin(a);
   const skill = skillById(s, skillId);
+  // An initial skill's PDF explains one of its activities; a patrol skill's, the whole skill.
+  if (skill.scope === 'troop')
+    assert(
+      Number.isInteger(document.activity) &&
+        document.activity! >= 1 &&
+        document.activity! <= CORE_ACTIVITIES,
+      400,
+      'INVALID_UPLOAD',
+      `Indicare l’attività (da 1 a ${CORE_ACTIVITIES}) a cui appartiene il PDF.`,
+    );
+  else
+    assert(
+      document.activity === undefined,
+      400,
+      'INVALID_UPLOAD',
+      'I PDF di una skill di pattuglia valgono per tutta la skill.',
+    );
+  // The limit is per activity on an initial skill, per skill otherwise.
   assert(
-    skill.documents.length < MAX_SKILL_DOCUMENTS,
+    skill.documents.filter((d) => d.activity === document.activity).length < MAX_SKILL_DOCUMENTS,
     409,
     'TOO_MANY_DOCUMENTS',
-    `Al massimo ${MAX_SKILL_DOCUMENTS} PDF per skill.`,
+    skill.scope === 'troop'
+      ? `Al massimo ${MAX_SKILL_DOCUMENTS} PDF per attività.`
+      : `Al massimo ${MAX_SKILL_DOCUMENTS} PDF per skill.`,
   );
   skill.documents.push(document);
   return skill;
@@ -286,6 +307,22 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
         'SCOPE_IMMUTABLE',
         'Non è possibile cambiare l’ambito di una skill.',
       );
+      // An initial skill is CORE_ACTIVITIES steps without colour; a patrol skill offers coloured
+      // alternatives. Mixing the two would leave a proof that counts as neither.
+      if (c.skill.scope === 'troop')
+        assert(
+          c.skill.forms.length === CORE_ACTIVITIES && c.skill.forms.every((f) => !f.color),
+          400,
+          'INITIAL_SKILLS',
+          `Le skill iniziali hanno esattamente ${CORE_ACTIVITIES} attività, senza colore.`,
+        );
+      else
+        assert(
+          c.skill.forms.every((f) => f.color),
+          400,
+          'INVALID_FORM',
+          'Ogni form di una skill di pattuglia è blu o ambra.',
+        );
       for (const f of c.skill.forms) {
         assert(
           unique(f.fields.map((f) => f.id)),
@@ -312,14 +349,19 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
       // with the old one of the same colour in the same position among that colour's forms — the
       // only anchor there is. Reordering two forms of one colour therefore retires both and mints
       // two new ids. Harmless: proofs keep reading the retired ones through Evidence.formId.
-      const ofColor = <F extends { color: SkillForm['color'] }>(list: F[], color: F['color']) =>
+      // An initial skill's activities have no colour, so they all pair by position.
+      const ofColor = <F extends { color?: SkillForm['color'] }>(list: F[], color: F['color']) =>
         list.filter((f) => f.color === color);
       const forms = c.skill.forms.map((f, i) => {
         const index = ofColor(c.skill.forms.slice(0, i), f.color).length;
         const previous = old && ofColor(old.forms, f.color)[index];
         if (previous && sameQuestions(previous, f)) return previous;
         if (previous) retired.set(previous.id, previous);
-        return { ...f, id: formId(c.skill.id, f.color, revision, index), skillId: c.skill.id };
+        return {
+          ...f,
+          id: formId(c.skill.id, f.color, revision, index),
+          skillId: c.skill.id,
+        } as SkillForm;
       });
       // A colour dropped from the catalogue entirely: its form still has proofs pointing at it.
       for (const p of old?.forms ?? []) if (!forms.some((f) => f.id === p.id)) retired.set(p.id, p);

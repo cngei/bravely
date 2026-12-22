@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import type { Field, SkillForm } from '@/lib/model';
 import { submitEvidenceAction } from '@/app/actions';
+import { DocumentLinks } from './document-links';
 
 // Matches the byte-sniffed allowlist in lib/files.ts. Advisory only — the server decides.
 const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm';
@@ -120,6 +121,7 @@ export function EvidenceForm({
   disabled,
   disabledReason,
   shareable,
+  documents = [],
   onSubmitted,
 }: {
   skillId: string;
@@ -130,6 +132,8 @@ export function EvidenceForm({
   disabledReason?: string;
   /** Public skill: the patrol is told before sending that the proof may become readable. */
   shareable?: boolean;
+  /** The skill's PDFs; those of an activity are shown with that activity's questions. */
+  documents?: { id: string; name: string; activity?: number }[];
   /** Takes over the confirmation, e.g. a sheet that closes and confirms on the page behind it. */
   onSubmitted?: () => void;
 }) {
@@ -212,7 +216,7 @@ export function EvidenceForm({
               aria-pressed={option.id === form.id}
               onClick={() => setFormId(option.id)}
             >
-              {option.title} · {PATH_NAMES[option.color]}
+              {option.color ? `${option.title} · ${PATH_NAMES[option.color]}` : option.title}
             </button>
           ))}
         </div>
@@ -223,8 +227,15 @@ export function EvidenceForm({
           into one would silently carry over into the other. */}
       <fieldset key={form.id} data-color={form.color}>
         <legend>
-          {form.title} · percorso {PATH_NAMES[form.color].toLocaleLowerCase('it')}
+          {form.color
+            ? `${form.title} · percorso ${PATH_NAMES[form.color].toLocaleLowerCase('it')}`
+            : form.title}
         </legend>
+        {/* An initial skill's activity is explained by its own PDFs, shown with its questions. */}
+        <DocumentLinks
+          skillId={skillId}
+          documents={documents.filter((d) => d.activity === forms.indexOf(form) + 1)}
+        />
         <div className="stack">
           {form.fields.map((entry) => (
             <div key={entry.id}>

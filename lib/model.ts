@@ -47,7 +47,9 @@ export interface SkillForm {
   /** Carried explicitly rather than parsed out of the id: retired forms outlive their place in
       Skill.forms and still have to say which skill they belong to. */
   skillId: string;
-  color: 'blue' | 'amber';
+  /** Blue or amber on a patrol skill. Absent on the activities of an initial skill, which have
+      no colour: there they are not alternatives but steps, each with its own proof. */
+  color?: 'blue' | 'amber';
   title: string;
   fields: Field[];
 }
@@ -77,7 +79,13 @@ export interface SkillDocument {
   id: string;
   name: string;
   size: number;
+  /** On an initial skill, the activity (1 to CORE_ACTIVITIES) the PDF explains. Absent on a
+      patrol skill, whose PDFs explain the whole skill. */
+  activity?: number;
 }
+
+/** Every initial skill has exactly this many activities, in fixed positions 1, 2, 3. */
+export const CORE_ACTIVITIES = 3;
 export interface Evidence {
   id: string;
   skillId: string;
@@ -140,8 +148,13 @@ export interface State {
 // among those of its colour: without it two blue forms minted in the same revision would collide
 // on the primary key of `forms`. Ids minted before the index existed (<skill>:<colour>:r<n>) stay
 // as they are — they are only ever looked up, never reconstructed.
-export const formId = (skillId: string, color: 'blue' | 'amber', revision: number, index: number) =>
-  `${skillId}:${color}:r${revision}:${index}`;
+// An activity of an initial skill has no colour and takes `core` in its place.
+export const formId = (
+  skillId: string,
+  color: SkillForm['color'],
+  revision: number,
+  index: number,
+) => `${skillId}:${color ?? 'core'}:r${revision}:${index}`;
 /** Diff base for a first write: everything in a State, empty. */
 export const emptyState = (): State => ({
   troops: [],
@@ -155,13 +168,17 @@ export const emptyState = (): State => ({
   achievements: [],
 });
 export function initialState(): State {
-  const form = (skillId: string): SkillForm => ({
-    id: formId(skillId, 'blue', 1, 0),
+  const activity = (skillId: string, index: number): SkillForm => ({
+    id: formId(skillId, undefined, 1, index),
     skillId,
-    color: 'blue',
-    title: 'Documentazione di reparto',
+    title: `Attività ${index + 1}`,
     fields: [
-      { id: 'description', label: 'Descrivi la prova svolta', type: 'text', required: true },
+      {
+        id: 'description',
+        label: 'Descrivi brevemente la prova svolta',
+        type: 'text',
+        required: true,
+      },
     ],
   });
   return {
@@ -175,7 +192,7 @@ export function initialState(): State {
       description: 'Configurare titolo e prove dal pannello amministratore.',
       scope: 'troop' as const,
       prerequisites: [],
-      forms: [form(`initial-${n}`)],
+      forms: Array.from({ length: CORE_ACTIVITIES }, (_, i) => activity(`initial-${n}`, i)),
       public: false,
       revision: 1,
       documents: [],

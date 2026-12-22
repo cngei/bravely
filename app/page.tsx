@@ -73,9 +73,11 @@ function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlert
           {titleOf(evidence.skillId)} · {nameOf(evidence.targetId, evidence.targetType)}
         </h3>
         <span className="row">
-          <span className="badge" data-color={evidence.form?.color}>
-            {evidence.form?.color === 'amber' ? 'Ambra' : 'Blu'}
-          </span>
+          {evidence.form?.color && (
+            <span className="badge" data-color={evidence.form.color}>
+              {evidence.form.color === 'amber' ? 'Ambra' : 'Blu'}
+            </span>
+          )}
           <span className="badge" data-status={evidence.status}>
             {STATUS_LABELS[evidence.status] ?? evidence.status}
           </span>

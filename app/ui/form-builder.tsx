@@ -8,11 +8,12 @@
 // are shown as they come back.
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Field, SkillForm, SkillFormDraft } from '@/lib/model';
+import type { Field, SkillDocument, SkillForm, SkillFormDraft } from '@/lib/model';
+import { SkillDocuments } from './skill-document';
 import { saveSkillFormsAction } from '@/app/actions';
 
 type DraftField = Field & { key: string };
-type DraftForm = { key: string; color: 'blue' | 'amber'; title: string; fields: DraftField[] };
+type DraftForm = { key: string; color?: 'blue' | 'amber'; title: string; fields: DraftField[] };
 
 const COLOR_LABEL = { blue: 'Blu', amber: 'Ambra' } as const;
 /** Same ceiling as saveSkill's schema in lib/commands.ts; the server is what enforces it. */
@@ -34,7 +35,7 @@ const slugify = (text: string) =>
 const toDraft = (forms: SkillForm[]): DraftForm[] =>
   forms.map((form, formIndex) => ({
     key: `f${formIndex}`,
-    color: form.color,
+    ...(form.color ? { color: form.color } : {}),
     title: form.title,
     fields: form.fields.map((field, fieldIndex) => ({
       ...field,
@@ -44,7 +45,7 @@ const toDraft = (forms: SkillForm[]): DraftForm[] =>
 
 const toPayload = (forms: DraftForm[]): SkillFormDraft[] =>
   forms.map((form) => ({
-    color: form.color,
+    ...(form.color ? { color: form.color } : {}),
     title: form.title.trim(),
     fields: form.fields.map((field) => {
       const base: Field = {
@@ -64,12 +65,21 @@ export function FormBuilder({
   skillId,
   skillTitle,
   initialForms,
+  scope,
+  documents = [],
+  maxDocuments = 10,
 }: {
   skillId: string;
   skillTitle: string;
   initialForms: SkillForm[];
+  /** An initial skill has CORE_ACTIVITIES fixed activities: no colours, none added or removed. */
+  scope: 'troop' | 'patrol';
+  /** On an initial skill, shown and managed inside each activity's card. */
+  documents?: SkillDocument[];
+  maxDocuments?: number;
 }) {
   const [forms, setForms] = useState<DraftForm[]>(() => toDraft(initialForms));
+  const core = scope === 'troop';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
@@ -203,9 +213,11 @@ export function FormBuilder({
           <section key={form.key} className="card" data-color={form.color}>
             <div className="card-head">
               <h3>
-                Form {formIndex + 1} · {COLOR_LABEL[form.color]}
+                {core
+                  ? `Attività ${formIndex + 1}`
+                  : `Form ${formIndex + 1} · ${form.color ? COLOR_LABEL[form.color] : ''}`}
               </h3>
-              {forms.length > 1 && (
+              {!core && forms.length > 1 && (
                 <button type="button" data-variant="danger" onClick={() => removeForm(form.key)}>
                   Elimina form
                 </button>
@@ -213,7 +225,7 @@ export function FormBuilder({
             </div>
 
             <label htmlFor={`title-${form.key}`} style={{ marginTop: '0.75rem' }}>
-              Titolo del form
+              {core ? 'Titolo dell’attività' : 'Titolo del form'}
             </label>
             <input
               id={`title-${form.key}`}
@@ -222,19 +234,35 @@ export function FormBuilder({
               onChange={(event) => updateForm(form.key, { title: event.target.value })}
             />
 
-            <label htmlFor={`color-${form.key}`} style={{ marginTop: '0.75rem' }}>
-              Colore
-            </label>
-            <select
-              id={`color-${form.key}`}
-              value={form.color}
-              onChange={(event) =>
-                updateForm(form.key, { color: event.target.value as DraftForm['color'] })
-              }
-            >
-              <option value="blue">Blu</option>
-              <option value="amber">Ambra</option>
-            </select>
+            {!core && (
+              <>
+                <label htmlFor={`color-${form.key}`} style={{ marginTop: '0.75rem' }}>
+                  Colore
+                </label>
+                <select
+                  id={`color-${form.key}`}
+                  value={form.color}
+                  onChange={(event) =>
+                    updateForm(form.key, { color: event.target.value as DraftForm['color'] })
+                  }
+                >
+                  <option value="blue">Blu</option>
+                  <option value="amber">Ambra</option>
+                </select>
+              </>
+            )}
+
+            {/* Uploaded and removed at once, apart from Salva: a PDF is not part of the draft. */}
+            {core && (
+              <SkillDocuments
+                embedded
+                skillId={skillId}
+                activity={formIndex + 1}
+                title="PDF dell’attività"
+                documents={documents.filter((d) => d.activity === formIndex + 1)}
+                max={maxDocuments}
+              />
+            )}
 
             <h4 style={{ fontSize: '0.875rem', margin: '1rem 0 0.5rem' }}>
               Domande ({form.fields.length})
@@ -376,7 +404,7 @@ export function FormBuilder({
         ))}
       </div>
 
-      {forms.length < MAX_FORMS && (
+      {!core && forms.length < MAX_FORMS && (
         <div className="row" style={{ marginTop: '1rem' }}>
           <button type="button" data-variant="ghost" onClick={() => addForm('blue')}>
             Aggiungi form blu

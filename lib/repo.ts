@@ -41,7 +41,7 @@ const maybe = (value: unknown) => (value === null ? undefined : (value as string
 
 // ---------- load ----------
 
-type FormRow = { id: string; skill_id: string; color: 'blue' | 'amber'; body: unknown };
+type FormRow = { id: string; skill_id: string; color: 'blue' | 'amber' | null; body: unknown };
 type SkillRow = {
   id: string;
   title: string;
@@ -101,7 +101,9 @@ export async function load(db: Db): Promise<State> {
   const forms = new Map<string, SkillForm>(
     formRows.map((row) => {
       const body = row.body as { title: string; fields: SkillForm['fields'] };
-      return [row.id, { id: row.id, skillId: row.skill_id, color: row.color, ...body }];
+      const form: SkillForm = { id: row.id, skillId: row.skill_id, ...body };
+      if (row.color) form.color = row.color;
+      return [row.id, form];
     }),
   );
   // A skill names its current forms in order; everything else in the table is history, still
@@ -304,7 +306,7 @@ export async function save(db: Db, before: State, after: State) {
       (f) => ({
         id: f.id,
         skill_id: f.skillId,
-        color: f.color,
+        color: f.color ?? null,
         body: json({ title: f.title, fields: f.fields }),
       }),
       allForms(before),

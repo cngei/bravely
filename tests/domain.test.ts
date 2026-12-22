@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { initialState, type Actor, type State, type Skill, type Evidence } from '../lib/model';
+import {
+  CORE_ACTIVITIES,
+  initialState,
+  type Actor,
+  type State,
+  type Skill,
+  type Evidence,
+} from '../lib/model';
 import {
   execute,
   dashboard,
@@ -74,9 +81,14 @@ function add(s: State, id = 'a', prerequisites: string[] = [], isPublic = false)
     },
   });
 }
-/** Id of a skill's first current form of the given colour: submissions name a form, not a colour. */
-const formOf = (s: State, skillId: string, color: 'blue' | 'amber' = 'blue') =>
-  s.skills.find((k) => k.id === skillId)!.forms.find((f) => f.color === color)!.id;
+/** Id of a skill's first current form of the given colour: submissions name a form, not a colour.
+    An initial skill's activities have no colour, so there it is the first activity. */
+const formOf = (s: State, skillId: string, color: 'blue' | 'amber' = 'blue') => {
+  const skill = s.skills.find((k) => k.id === skillId)!;
+  return skill.scope === 'troop'
+    ? skill.forms[0].id
+    : skill.forms.find((f) => f.color === color)!.id;
+};
 function submit(s: State, skillId: string, targetId: string, a: Actor = cr) {
   const skill = s.skills.find((k) => k.id === skillId)!;
   return execute(s, a, {
@@ -440,6 +452,69 @@ describe('deleting a skill', () => {
 
   it('serializes against the catalogue', () => {
     expect(needsGlobalLock({ type: 'deleteSkill', skillId: 'a' })).toBe(true);
+  });
+});
+describe('activities of an initial skill', () => {
+  const core = (s: State) => s.skills.find((k) => k.id === 'initial-1')!;
+  const save = (s: State, forms: ReturnType<typeof skillDraftOf>['forms']) =>
+    execute(s, admin, {
+      type: 'saveSkill',
+      skill: { ...skillDraftOf(core(s)), forms },
+    });
+
+  it('starts every initial skill with CORE_ACTIVITIES colourless activities', () => {
+    for (const k of initialState().skills) {
+      expect(k.forms).toHaveLength(CORE_ACTIVITIES);
+      expect(k.forms.every((f) => f.color === undefined)).toBe(true);
+    }
+  });
+
+  it('keeps an initial skill at exactly CORE_ACTIVITIES activities, all without colour', () => {
+    const s = fixture();
+    const forms = skillDraftOf(core(s)).forms;
+    expect(() => save(s, forms.slice(0, 2))).toThrow(/esattamente 3/);
+    expect(() => save(s, [...forms, forms[0]])).toThrow(/esattamente 3/);
+    expect(() => save(s, [{ ...forms[0], color: 'blue' }, ...forms.slice(1)])).toThrow(
+      /senza colore/,
+    );
+    save(
+      s,
+      forms.map((f, i) => ({ ...f, title: `Passo ${i + 1}` })),
+    );
+    expect(core(s).forms.map((f) => f.title)).toEqual(['Passo 1', 'Passo 2', 'Passo 3']);
+  });
+
+  it('still requires a colour on every form of a patrol skill', () => {
+    const s = fixture();
+    add(s);
+    const draft = skillDraftOf(s.skills.find((k) => k.id === 'a')!);
+    const { color: _color, ...colourless } = draft.forms[0];
+    expect(() =>
+      execute(s, admin, { type: 'saveSkill', skill: { ...draft, forms: [colourless] } }),
+    ).toThrow(/blu o ambra/);
+  });
+
+  it('files each PDF of an initial skill under one activity, with its own limit', () => {
+    const s = fixture();
+    const doc = { id: 'f', name: 'attivita.pdf', size: 1 };
+    expect(() => attachSkillDocument(s, admin, 'initial-1', doc)).toThrow(/attività/);
+    expect(() => attachSkillDocument(s, admin, 'initial-1', { ...doc, activity: 4 })).toThrow();
+    for (let i = 0; i < MAX_SKILL_DOCUMENTS; i++)
+      attachSkillDocument(s, admin, 'initial-1', { ...doc, id: `f1-${i}`, activity: 1 });
+    expect(() =>
+      attachSkillDocument(s, admin, 'initial-1', { ...doc, id: 'f1-x', activity: 1 }),
+    ).toThrow(/per attività/);
+    // The limit is per activity: the second still has room.
+    attachSkillDocument(s, admin, 'initial-1', { ...doc, id: 'f2', activity: 2 });
+    expect(core(s).documents.filter((d) => d.activity === 2)).toHaveLength(1);
+  });
+
+  it('refuses an activity on a patrol skill PDF', () => {
+    const s = fixture();
+    add(s);
+    expect(() =>
+      attachSkillDocument(s, admin, 'a', { id: 'f', name: 'x.pdf', size: 1, activity: 1 }),
+    ).toThrow(/tutta la skill/);
   });
 });
 describe('skill PDF', () => {

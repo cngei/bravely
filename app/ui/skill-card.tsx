@@ -68,6 +68,7 @@ export function SkillCard({
             disabled={!interactive}
             disabledReason={why}
             shareable={skill.public}
+            documents={skill.documents}
           />
         </div>
       )}

@@ -67,7 +67,15 @@ export default async function SkillDetailPage({
           </p>
         )}
         {detail.skill.description && <p>{detail.skill.description}</p>}
-        <DocumentLinks skillId={detail.skill.id} documents={detail.skill.documents} />
+        {/* With a form below, an activity's PDFs are listed with that activity instead. */}
+        <DocumentLinks
+          skillId={detail.skill.id}
+          documents={
+            entry
+              ? detail.skill.documents.filter((d) => d.activity === undefined)
+              : detail.skill.documents
+          }
+        />
 
         {/* Reuses the dashboard card, so the form, the start button and the submitted answers
             behave identically here — including the read-only mode when locked. */}

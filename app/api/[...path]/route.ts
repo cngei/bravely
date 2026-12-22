@@ -176,7 +176,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
       requireAdmin(a);
       const url = new URL(request.url),
         skillId = url.searchParams.get('skillId'),
-        name = url.searchParams.get('name');
+        name = url.searchParams.get('name'),
+        // Only on an initial skill: which of its activities the PDF explains. attachSkillDocument
+        // checks it against the skill.
+        activityParam = url.searchParams.get('activity'),
+        activity = activityParam === null ? undefined : Number(activityParam);
       assert(
         skillId && name && name.length <= 255,
         400,
@@ -190,7 +194,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
         // Serialized like saveSkill, which rewrites the whole skill row from the state it loaded:
         // racing it unlocked, one of the two would write a stale `documents` back.
         await mutate(async (s, client) => {
-          const document = { id: randomUUID(), name: safeName(name), size: bytes.length };
+          const document = {
+            id: randomUUID(),
+            name: safeName(name),
+            size: bytes.length,
+            ...(activity === undefined ? {} : { activity }),
+          };
           await client.query('INSERT INTO files VALUES($1,$2)', [document.id, bytes]);
           attachSkillDocument(s, a, skillId, document);
           return { ...document, url: skillDocumentUrl(skillId, document.id) };
