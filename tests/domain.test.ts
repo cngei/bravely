@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   CORE_ACTIVITIES,
+  CORE_ACTIVITIES_REQUIRED,
   initialState,
   type Actor,
   type State,
@@ -83,28 +84,32 @@ function add(s: State, id = 'a', prerequisites: string[] = [], isPublic = false)
 }
 /** Id of a skill's first current form of the given colour: submissions name a form, not a colour.
     An initial skill's activities have no colour, so there it is the first activity. */
-const formOf = (s: State, skillId: string, color: 'blue' | 'amber' = 'blue') => {
+const formOf = (s: State, skillId: string, color: 'blue' | 'amber' = 'blue', activity = 1) => {
   const skill = s.skills.find((k) => k.id === skillId)!;
   return skill.scope === 'troop'
-    ? skill.forms[0].id
+    ? skill.forms[activity - 1].id
     : skill.forms.find((f) => f.color === color)!.id;
 };
-function submit(s: State, skillId: string, targetId: string, a: Actor = cr) {
+/** On an initial skill, `activity` picks which of its proofs this is (the form at that position). */
+function submit(s: State, skillId: string, targetId: string, a: Actor = cr, activity = 1) {
   const skill = s.skills.find((k) => k.id === skillId)!;
   return execute(s, a, {
     type: 'submitEvidence',
     skillId,
     targetId,
-    formId: formOf(s, skillId),
+    formId: formOf(s, skillId, 'blue', activity),
     answers: { [skill.scope === 'troop' ? 'description' : 'text']: 'Prova' },
   }) as Evidence;
 }
 function approve(s: State, e: Evidence, a = admin) {
   execute(s, a, { type: 'reviewEvidence', evidenceId: e.id, decision: 'approve' });
 }
+/** Approves just enough of each initial skill to unlock the patrol skills: CORE_ACTIVITIES_REQUIRED
+    activities, the first ones. */
 function unlock(s: State, troopId = 't1') {
   for (const k of s.skills.filter((k) => k.scope === 'troop'))
-    approve(s, submit(s, k.id, troopId, admin));
+    for (let activity = 1; activity <= CORE_ACTIVITIES_REQUIRED; activity++)
+      approve(s, submit(s, k.id, troopId, admin, activity));
 }
 describe('authorization and patrol membership', () => {
   it('unassigned explorer receives only an informational response and cannot read skills or mutate', () => {
@@ -515,6 +520,93 @@ describe('activities of an initial skill', () => {
     expect(() =>
       attachSkillDocument(s, admin, 'a', { id: 'f', name: 'x.pdf', size: 1, activity: 1 }),
     ).toThrow(/tutta la skill/);
+  });
+});
+describe('proofs of an initial skill, one per activity', () => {
+  const progressOf = (s: State, skillId: string) =>
+    (dashboard(s, cr) as { patrols: { id: string; skills: { skillId: string }[] }[] }).patrols
+      .find((p) => p.id === 'p1')!
+      .skills.find((k) => k.skillId === skillId) as unknown as {
+      status: string;
+      activities: { activity: number; status?: string }[];
+      approvedActivities: number;
+    };
+
+  it('gives each activity its own proof, all held by the troop', () => {
+    const s = fixture();
+    const one = submit(s, 'initial-1', 't1', admin, 1);
+    const two = submit(s, 'initial-1', 't1', admin, 2);
+    expect(one.id).not.toBe(two.id);
+    expect([one.activity, two.activity]).toEqual([1, 2]);
+    expect(one.targetType).toBe('troop');
+    // Resubmitting an activity updates its proof rather than opening another.
+    expect(submit(s, 'initial-1', 't1', admin, 1).id).toBe(one.id);
+  });
+
+  it('needs an activity to start an initial skill, and refuses one on a patrol skill', () => {
+    const s = fixture();
+    expect(() =>
+      execute(s, admin, { type: 'startSkill', skillId: 'initial-1', targetId: 't1' }),
+    ).toThrow(/attività/);
+    expect(() =>
+      execute(s, admin, { type: 'startSkill', skillId: 'initial-1', targetId: 't1', activity: 4 }),
+    ).toThrow(/attività/);
+    add(s);
+    unlock(s);
+    expect(() =>
+      execute(s, cr, { type: 'startSkill', skillId: 'a', targetId: 'p1', activity: 1 }),
+    ).toThrow(/non ha attività/);
+  });
+
+  it(`unlocks the patrol skills only with ${CORE_ACTIVITIES_REQUIRED} approved activities of each`, () => {
+    const s = fixture();
+    add(s);
+    approve(s, submit(s, 'initial-1', 't1', admin, 1));
+    approve(s, submit(s, 'initial-2', 't1', admin, 1));
+    expect(() => submit(s, 'a', 'p1')).toThrow(/prerequisiti/);
+    approve(s, submit(s, 'initial-1', 't1', admin, 3));
+    // One initial skill is done, the other is not.
+    expect(() => submit(s, 'a', 'p1')).toThrow(/prerequisiti/);
+    approve(s, submit(s, 'initial-2', 't1', admin, 2));
+    expect(submit(s, 'a', 'p1').status).toBe('pending');
+  });
+
+  it('reads as completed at the threshold, and lists each activity', () => {
+    const s = fixture();
+    approve(s, submit(s, 'initial-1', 't1', admin, 1));
+    submit(s, 'initial-1', 't1', admin, 2);
+    let core = progressOf(s, 'initial-1');
+    expect(core.status).toBe('pending');
+    expect(core.approvedActivities).toBe(1);
+    expect(core.activities.map((x) => x.status)).toEqual(['approved', 'pending', undefined]);
+    approve(
+      s,
+      s.evidence.find((e) => e.skillId === 'initial-1' && e.activity === 2)!,
+    );
+    core = progressOf(s, 'initial-1');
+    expect(core.status).toBe('completed');
+    expect(core.approvedActivities).toBe(2);
+  });
+
+  it('locks an approved activity but leaves the others open', () => {
+    const s = fixture();
+    approve(s, submit(s, 'initial-1', 't1', admin, 1));
+    expect(() => submit(s, 'initial-1', 't1', admin, 1)).toThrow(/approvata/);
+    expect(submit(s, 'initial-1', 't1', admin, 3).status).toBe('pending');
+  });
+
+  it('blocks new patrol work again when a revocation drops below the threshold', () => {
+    const s = fixture();
+    add(s);
+    unlock(s);
+    const first = s.evidence.find((e) => e.skillId === 'initial-1' && e.activity === 1)!;
+    execute(s, admin, {
+      type: 'reviewEvidence',
+      evidenceId: first.id,
+      decision: 'reject',
+      reason: 'Da rifare',
+    });
+    expect(() => submit(s, 'a', 'p1')).toThrow(/prerequisiti/);
   });
 });
 describe('skill PDF', () => {

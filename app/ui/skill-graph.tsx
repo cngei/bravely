@@ -14,7 +14,7 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import type { SkillForm } from '@/lib/model';
+import type { ActivityState, SkillForm } from '@/lib/model';
 import { ARROW } from './graph-style';
 import { STATUS_LABELS } from './labels';
 import { TreeScenery } from './tree-scenery';
@@ -42,6 +42,7 @@ export interface GraphNode {
   /** Decided on the server: an explorer may not submit troop-scoped proofs. */
   canSubmit: boolean;
   hasEvidence: boolean;
+  activities?: ActivityState[];
   /** Only for rejected evidence — the reason the patrol has to act on. */
   reason?: string;
   /** Only for pending evidence. */
@@ -183,6 +184,7 @@ export function SkillGraph({
         targetId: open.targetId,
         canSubmit: open.canSubmit,
         hasEvidence: open.hasEvidence,
+        activities: open.activities,
         reason: open.reason,
         waitingSeconds: open.waitingSeconds,
         documents: open.documents,

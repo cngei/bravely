@@ -39,10 +39,10 @@ Per altre organizzazioni, un amministratore crea un reparto esterno (`createTroo
 
 - Ogni esploratore può avere una sola pattuglia del proprio reparto; l'assegnazione può essere sostituita. Finché manca, tutte le API di dominio tranne la dashboard informativa e l'autoassegnazione sono bloccate.
 - **Autoassegnazione.** Chi non ha ancora una pattuglia può entrare da sé in una del proprio reparto (`joinPatrol`): vale subito, e resta «da confermare» finché un capo non la conferma (`confirmAssignment`) o la sposta (`assignExplorer`). Cambiare pattuglia da sé non è possibile. Il segno «da confermare» sopravvive ai login, che ricostruiscono le persone dalle anagrafiche.
-- Esistono esattamente due skill iniziali di reparto, caricate dai capi. Dopo l'approvazione valgono per tutte le pattuglie del reparto, anche create successivamente.
+- Esistono esattamente due skill iniziali di reparto, caricate dai capi. Ognuna ha **tre attività** senza colore, in posizione fissa, ciascuna con la sua prova (`activity` da 1 a 3) e i suoi PDF. Una skill iniziale è conseguita con **due attività verificate su tre** (`CORE_ACTIVITIES_REQUIRED` in `lib/model.ts`); da lì vale per tutte le pattuglie del reparto, anche create successivamente.
 - Le due skill iniziali hanno definizioni **segnaposto configurabili**, perché il PDF non specifica titoli e prove effettivi. Anche le altre skill si aggiungono via API amministrativa: non è stato inventato un catalogo di sfide.
-- Tutte le skill di pattuglia dipendono implicitamente dalle due iniziali, oltre che dai prerequisiti espliciti e transitivi. Grafo aciclico, riferimenti esistenti e identificatori dei campi unici dentro ogni form sono verificati sul server.
-- Fino a **otto form** per skill, blu e ambra in qualunque combinazione. Il colore è solo un'etichetta: ogni form può chiedere testo, file multipli o entrambi, e cosa chiede lo dice il titolo scelto dall'admin. La prova indica il form compilato per id (`formId`); validazione dei campi obbligatori e della proprietà dei file. Una sola approvazione consegue la skill.
+- Tutte le skill di pattuglia dipendono implicitamente dalle due iniziali conseguite, oltre che dai prerequisiti espliciti e transitivi. Grafo aciclico, riferimenti esistenti e identificatori dei campi unici dentro ogni form sono verificati sul server.
+- Le skill di pattuglia hanno fino a **otto form**, blu e ambra in qualunque combinazione, alternativi tra loro. Il colore è solo un'etichetta: ogni form può chiedere testo, file multipli o entrambi, e cosa chiede lo dice il titolo scelto dall'admin. La prova indica il form compilato per id (`formId`); validazione dei campi obbligatori e della proprietà dei file. Una sola approvazione consegue la skill.
 - All'invio la pattuglia può aggiungere un **commento** libero per chi verifica, fuori dalle domande del form. Vale per quell'invio: un reinvio senza commento cancella quello precedente.
 - Ogni skill può avere **più PDF esplicativi** (fino a 10, 10 MiB ciascuno), aggiunti e rimossi uno per uno dall'admin, scaricabili da chiunque sia attivo anche se la skill è bloccata. Salvare la skill dal pannello non li cancella; rimuoverne uno toglie il riferimento, i byte restano.
 - Inizio lavoro idempotente con timestamp, anche prima di risposte o file. Il primo upload/invio registra automaticamente l'inizio se non già segnato.
@@ -100,6 +100,8 @@ Inviare `Content-Type: application/json` a `/api/commands`. Gli ID si ricavano d
 ```json
 { "type": "startSkill", "skillId": "ID_SKILL", "targetId": "ID_PATTUGLIA" }
 ```
+
+Su una skill iniziale si indica anche l'attività, e `targetId` è il reparto: `{ "type": "startSkill", "skillId": "initial-1", "targetId": "ID_REPARTO", "activity": 2 }`. In `submitEvidence` l'attività la dice il form scelto.
 
 ```json
 {
@@ -232,7 +234,7 @@ Fino alla prima versione l'aggregato era un **unico documento JSONB** su una rig
 `execute()` è rimasta una funzione pura sull'intero `State`: `lib/repo.ts` lo carica dalle tabelle, il reducer lo muta, e `save()` riscrive **la differenza**. Due conseguenze da conoscere prima di toccare quel file:
 
 - **I form sono immutabili per id.** Modificare le domande inserisce una riga nuova e ritira la precedente, così una prova continua a mostrare le domande a cui ha davvero risposto. È il meccanismo che ha sostituito la copia del form dentro ogni prova.
-- **Solo alcuni comandi serializzano**, e la lista con il motivo di ciascuno sta in `lib/commands.ts`: `createPatrol` e `saveSkill` impongono un invariante che attraversa più righe; `removeSkillDocument` (e il caricamento dei PDF) per non far riscrivere a un `saveSkill` concorrente il documento vecchio; `publishEvidence` e `reviewEvidence` insieme, perché una revoca in corsa con una pubblicazione non venga sovrascritta; `joinPatrol` perché legge persone e pattuglie per decidere. Per l'unicità delle prove ci pensa `UNIQUE (skill_id, target_id)`.
+- **Solo alcuni comandi serializzano**, e la lista con il motivo di ciascuno sta in `lib/commands.ts`: `createPatrol` e `saveSkill` impongono un invariante che attraversa più righe; `removeSkillDocument` (e il caricamento dei PDF) per non far riscrivere a un `saveSkill` concorrente il documento vecchio; `publishEvidence` e `reviewEvidence` insieme, perché una revoca in corsa con una pubblicazione non venga sovrascritta; `joinPatrol` perché legge persone e pattuglie per decidere. Per l'unicità delle prove ci pensa `UNIQUE (skill_id, target_id, activity)`, con `activity = 0` sulle skill di pattuglia.
 
 Sessioni opache, casuali, hashate nel database e cookie `HttpOnly`/`SameSite=Lax`; token cifrati a riposo con AES-GCM. Code flow verificato dalla libreria `openid-client` con state, nonce e PKCE. Le sessioni scadono insieme al token di accesso (massimo un'ora): un nuovo login può riutilizzare la sessione SSO Keycloak. Questa versione non rinnova automaticamente i token; uscire da Bravely non chiude la sessione SSO globale. In produzione servono HTTPS per app e issuer e un segreto dedicato; il client può essere confidential tramite `KEYCLOAK_CLIENT_SECRET`.
 

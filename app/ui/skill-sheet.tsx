@@ -12,6 +12,7 @@
 // Everything shown here is already in the client payload, so the sheet opens instantly with no
 // spinner. Anything that needs a server read — who else earned the skill, other patrols'
 // documentation, the answers already accepted — lives behind the link at the bottom.
+import type { ActivityState } from '@/lib/model';
 import { DocumentLinks } from './document-links';
 import { useEffect, useRef } from 'react';
 import type { SkillForm } from '@/lib/model';
@@ -33,6 +34,8 @@ export interface SheetSkill {
   targetId?: string;
   canSubmit: boolean;
   hasEvidence: boolean;
+  /** On an initial skill: the state of each activity's own proof. */
+  activities?: ActivityState[];
   reason?: string;
   waitingSeconds?: number;
   /** The skill's explanatory PDFs; a name and an id are all a link needs. */
@@ -154,7 +157,8 @@ function Body({
       {skill.targetId !== undefined && (interactive || consultable) && (
         <>
           {skill.forms.length > 1 && <h3 style={{ marginTop: '1.1rem' }}>Scegli una modalità</h3>}
-          {interactive && !skill.hasEvidence && (
+          {/* An initial skill starts per activity, and sending one starts it anyway. */}
+          {interactive && !skill.hasEvidence && !skill.activities && (
             <StartSkillForm skillId={skill.id} targetId={skill.targetId} />
           )}
           <EvidenceForm
@@ -165,6 +169,7 @@ function Body({
             disabledReason={why}
             shareable={skill.shareable}
             documents={skill.documents}
+            activities={skill.activities}
             onSubmitted={onSubmitted}
           />
         </>

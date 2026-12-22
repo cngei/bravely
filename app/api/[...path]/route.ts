@@ -129,7 +129,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
       const url = new URL(request.url),
         skillId = url.searchParams.get('skillId'),
         targetId = url.searchParams.get('targetId'),
-        name = url.searchParams.get('name');
+        name = url.searchParams.get('name'),
+        // On an initial skill, the activity whose proof the file is for.
+        activityParam = url.searchParams.get('activity'),
+        activity = activityParam === null ? undefined : Number(activityParam);
       assert(
         skillId && targetId && name && name.length <= 255,
         400,
@@ -137,7 +140,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
         'Specificare skillId, targetId e name.',
       );
       const s = await readState();
-      writable(s, a, skillById(s, skillId), targetId);
+      writable(s, a, skillById(s, skillId), targetId, activity);
       const bytes = await boundedBody(request, MAX_FILE_SIZE),
         type = validateMedia(bytes);
       return json(
@@ -145,14 +148,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
         // racing to open the same proof converge on the retry in mutate().
         await mutate(async (s, client) => {
           const skill = skillById(s, skillId);
-          writable(s, a, skill, targetId);
+          writable(s, a, skill, targetId, activity);
           assert(
             s.uploads.filter((u) => u.skillId === skillId && u.targetId === targetId).length < 100,
             409,
             'UPLOAD_LIMIT',
             'Limite di 100 allegati per prova raggiunto.',
           );
-          execute(s, a, { type: 'startSkill', skillId, targetId });
+          execute(s, a, {
+            type: 'startSkill',
+            skillId,
+            targetId,
+            ...(activity === undefined ? {} : { activity }),
+          });
           const upload = {
             id: randomUUID(),
             skillId,

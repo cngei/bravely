@@ -83,7 +83,7 @@ export async function load(db: Db): Promise<State> {
   );
   const evidenceRows = await select<Record<string, unknown>>(
     db,
-    `SELECT id, skill_id, form_id, target_id, target_type, status, answers,
+    `SELECT id, skill_id, form_id, target_id, target_type, activity, status, answers,
             started_at, submitted_at, submitted_by, reviewed_at, reviewed_by, reason,
             comment, published_at, published_by
      FROM evidence ORDER BY id`,
@@ -145,6 +145,8 @@ export async function load(db: Db): Promise<State> {
       formId: maybe(r.form_id),
       targetId: r.target_id as string,
       targetType: r.target_type as Evidence['targetType'],
+      // 0 in the table stands for «no activity» (a patrol skill), so the unique key can include it.
+      ...(r.activity ? { activity: r.activity as number } : {}),
       status: r.status as Evidence['status'],
       answers: (r.answers ?? undefined) as Evidence['answers'],
       startedAt: iso(r.started_at)!,
@@ -325,6 +327,7 @@ export async function save(db: Db, before: State, after: State) {
         form_id: e.formId ?? null,
         target_id: e.targetId,
         target_type: e.targetType,
+        activity: e.activity ?? 0,
         status: e.status,
         answers: e.answers === undefined ? null : json(e.answers),
         started_at: e.startedAt,

@@ -104,6 +104,7 @@ export function TreeScreen({
             // here rather than in the browser so the rule never ships to the client.
             canSubmit: node.skill.scope === 'patrol' || role !== 'explorer',
             hasEvidence: evidence !== undefined,
+            ...(entry?.activities ? { activities: entry.activities } : {}),
             documents: node.skill.documents.map(({ id, name, activity }) => ({
               id,
               name,

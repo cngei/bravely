@@ -354,13 +354,35 @@ suite('real PostgreSQL persistence and concurrency', () => {
     const results = await Promise.allSettled(
       Array.from({ length: 6 }, () =>
         db.mutate(
-          (s) => execute(s, actor, { type: 'startSkill', skillId: 'initial-1', targetId: 't' }),
+          (s) =>
+            execute(s, actor, {
+              type: 'startSkill',
+              skillId: 'initial-1',
+              targetId: 't',
+              activity: 1,
+            }),
           false,
         ),
       ),
     );
     expect(results.filter((r) => r.status === 'rejected')).toEqual([]);
     expect((await db.readState()).evidence).toHaveLength(1);
+  });
+  // The unique key now includes the activity: two activities of one initial skill are two proofs,
+  // the same activity twice is still one. Runs after the concurrency test, which opened activity 1.
+  it('keeps one proof per activity of an initial skill, in the table itself', async () => {
+    await db.mutate((s) =>
+      execute(s, actor, { type: 'startSkill', skillId: 'initial-1', targetId: 't', activity: 2 }),
+    );
+    const proofs = (await db.readState()).evidence.filter((e) => e.skillId === 'initial-1');
+    expect(proofs.map((e) => e.activity).sort()).toEqual([1, 2]);
+    await expect(
+      db.pool.query(
+        `INSERT INTO evidence (id, skill_id, target_id, target_type, activity, status, started_at)
+         VALUES ($1, 'initial-1', 't', 'troop', 2, 'started', now())`,
+        [randomUUID()],
+      ),
+    ).rejects.toThrow(/evidence_skill_id_target_id_activity_key/);
   });
   it('HTTP command handler validates payloads and blocks cross-origin writes', async () => {
     const params = { params: Promise.resolve({ path: ['commands'] }) };
@@ -396,11 +418,14 @@ suite('real PostgreSQL persistence and concurrency', () => {
   it('HTTP upload and protected download preserve bytes and deny unassigned users', async () => {
     const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
     const res = await routes.POST(
-      new Request('http://localhost:3000/api/files?skillId=initial-1&targetId=t&name=photo.png', {
-        method: 'POST',
-        headers: { origin: 'http://localhost:3000' },
-        body: bytes,
-      }),
+      new Request(
+        'http://localhost:3000/api/files?skillId=initial-1&targetId=t&activity=1&name=photo.png',
+        {
+          method: 'POST',
+          headers: { origin: 'http://localhost:3000' },
+          body: bytes,
+        },
+      ),
       { params: Promise.resolve({ path: ['files'] }) },
     );
     expect(res.status).toBe(201);

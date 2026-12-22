@@ -70,7 +70,15 @@ export const commandSchema = z.discriminatedUnion('type', [
         .strict(),
     })
     .strict(),
-  z.object({ type: z.literal('startSkill'), skillId: id, targetId: id }).strict(),
+  z
+    .object({
+      type: z.literal('startSkill'),
+      skillId: id,
+      targetId: id,
+      // Only on an initial skill, which has one proof per activity.
+      activity: z.number().int().min(1).max(10).optional(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal('submitEvidence'),
@@ -113,7 +121,8 @@ export type Command = z.infer<typeof commandSchema>;
 //                 would write the stale document back.
 //
 // Everything else is safe to run concurrently:
-//   startSkill / submitEvidence  UNIQUE (skill_id, target_id) now enforces one proof per target,
+//   startSkill / submitEvidence  UNIQUE (skill_id, target_id, activity) enforces one proof per target
+//                 (per activity on an initial skill),
 //                 which is precisely what the global lock was protecting. A submission racing a
 //                 revoked prerequisite is still caught, because reviewEvidence re-checks them
 //                 before approving.

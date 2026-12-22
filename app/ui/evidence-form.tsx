@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import type { Field, SkillForm } from '@/lib/model';
+import type { ActivityState, Field, SkillForm } from '@/lib/model';
 import { submitEvidenceAction } from '@/app/actions';
 import { DocumentLinks } from './document-links';
 
@@ -8,16 +8,32 @@ import { DocumentLinks } from './document-links';
 const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm';
 
 const PATH_NAMES = { blue: 'Blu', amber: 'Ambra' } as const;
+// An activity's tab says where its proof stands, so the leader sees all three at a glance.
+const ACTIVITY_MARKS: Record<string, string> = {
+  approved: '✓ verificata',
+  pending: 'da verificare',
+  rejected: 'rigettata',
+  started: 'in corso',
+};
+const tabLabel = (title: string, status?: string) =>
+  status && ACTIVITY_MARKS[status] ? `${title} · ${ACTIVITY_MARKS[status]}` : title;
 // Field ids are slugs of [a-z0-9-] (form-builder.tsx), so an underscore can never collide with one.
 const COMMENT = '_comment';
 
 // Attachments go to /api/files, not through the Server Action, whose body is capped at 1 MB.
 // The route expects the raw bytes as the body with the metadata in the query string, so a
 // plain multipart <form> would not work here.
-async function upload(skillId: string, targetId: string, files: File[]): Promise<string[]> {
+async function upload(
+  skillId: string,
+  targetId: string,
+  files: File[],
+  activity?: number,
+): Promise<string[]> {
   const ids: string[] = [];
   for (const file of files) {
     const query = new URLSearchParams({ skillId, targetId, name: file.name });
+    // On an initial skill an upload opens that activity's proof, so the server needs to know which.
+    if (activity !== undefined) query.set('activity', String(activity));
     const response = await fetch(`/api/files?${query}`, { method: 'POST', body: file });
     const body = await response.json().catch(() => undefined);
     if (!response.ok)
@@ -122,6 +138,7 @@ export function EvidenceForm({
   disabledReason,
   shareable,
   documents = [],
+  activities,
   onSubmitted,
 }: {
   skillId: string;
@@ -132,12 +149,16 @@ export function EvidenceForm({
   disabledReason?: string;
   /** Public skill: the patrol is told before sending that the proof may become readable. */
   shareable?: boolean;
+  /** On an initial skill, the state of each activity's own proof (see summariseActivities). */
+  activities?: ActivityState[];
   /** The skill's PDFs; those of an activity are shown with that activity's questions. */
   documents?: { id: string; name: string; activity?: number }[];
   /** Takes over the confirmation, e.g. a sheet that closes and confirms on the page behind it. */
   onSubmitted?: () => void;
 }) {
-  const [formId, setFormId] = useState(forms[0].id);
+  // An initial skill opens on the first activity still to do; a patrol skill on its first form.
+  const firstOpen = activities ? activities.findIndex((a) => a.status !== 'approved') : 0;
+  const [formId, setFormId] = useState(forms[Math.max(0, firstOpen)].id);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -145,12 +166,16 @@ export function EvidenceForm({
   // files picked in one must not carry over into the other.
   const [files, setFiles] = useState<Record<string, File[]>>({});
   const form = forms.find((f) => f.id === formId) ?? forms[0];
+  // On an initial skill the selected form is the activity, and each has its own proof.
+  const activity = activities ? forms.indexOf(form) + 1 : undefined;
+  const state = activities?.find((a) => a.activity === activity);
+  const locked = state?.status === 'approved';
   const fileKey = (fieldId: string) => `${form.id}:${fieldId}`;
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Defence in depth: the button is disabled, but a stray Enter must not submit either.
-    if (disabled) return;
+    if (disabled || locked) return;
     const element = event.currentTarget;
     const data = new FormData(element);
     setError(undefined);
@@ -177,7 +202,7 @@ export function EvidenceForm({
         }
         const chosen = files[fileKey(entry.id)] ?? [];
         if (chosen.length || entry.required)
-          answers[entry.id] = await upload(skillId, targetId, chosen);
+          answers[entry.id] = await upload(skillId, targetId, chosen, activity);
       }
       const comment = String(data.get(COMMENT) ?? '').trim();
       const result = await submitEvidenceAction({
@@ -216,7 +241,9 @@ export function EvidenceForm({
               aria-pressed={option.id === form.id}
               onClick={() => setFormId(option.id)}
             >
-              {option.color ? `${option.title} · ${PATH_NAMES[option.color]}` : option.title}
+              {option.color
+                ? `${option.title} · ${PATH_NAMES[option.color]}`
+                : tabLabel(option.title, activities?.[forms.indexOf(option)]?.status)}
             </button>
           ))}
         </div>
@@ -231,6 +258,15 @@ export function EvidenceForm({
             ? `${form.title} · percorso ${PATH_NAMES[form.color].toLocaleLowerCase('it')}`
             : form.title}
         </legend>
+        {state?.status === 'approved' && (
+          <p className="ok">Attività verificata: non si può più modificare.</p>
+        )}
+        {state?.status === 'pending' && (
+          <p className="muted">Inviata, in attesa di verifica. Puoi ancora correggerla.</p>
+        )}
+        {state?.status === 'rejected' && state.reason && (
+          <p className="error">Rigettata: {state.reason}</p>
+        )}
         {/* An initial skill's activity is explained by its own PDFs, shown with its questions. */}
         <DocumentLinks
           skillId={skillId}
@@ -250,14 +286,14 @@ export function EvidenceForm({
                   rows={3}
                   maxLength={20000}
                   required={entry.required}
-                  disabled={disabled}
+                  disabled={disabled || locked}
                 />
               ) : (
                 <FileField
                   id={`${skillId}-${entry.id}`}
                   field={entry}
                   files={files[fileKey(entry.id)] ?? []}
-                  disabled={disabled || busy}
+                  disabled={disabled || busy || locked}
                   onChange={(next) => setFiles((all) => ({ ...all, [fileKey(entry.id)]: next }))}
                 />
               )}
@@ -275,7 +311,7 @@ export function EvidenceForm({
         name={COMMENT}
         rows={2}
         maxLength={5000}
-        disabled={disabled}
+        disabled={disabled || locked}
       />
       {/* Told before sending, not after: what is shared is decided by what goes in the form. */}
       {shareable && !disabled && (
@@ -286,7 +322,7 @@ export function EvidenceForm({
         </p>
       )}
       <div className="row" style={{ marginTop: '0.75rem' }}>
-        <button type="submit" disabled={busy || disabled}>
+        <button type="submit" disabled={busy || disabled || locked}>
           {busy ? 'Invio…' : 'Invia per la verifica'}
         </button>
         {disabled && disabledReason && <span className="muted">{disabledReason}</span>}

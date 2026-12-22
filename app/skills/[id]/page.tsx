@@ -88,6 +88,7 @@ export default async function SkillDetailPage({
             evidence={own}
             canSubmit={detail.skill.scope === 'patrol' || actor.role !== 'explorer'}
             titleOf={titleOf}
+            {...('activities' in entry && entry.activities ? { activities: entry.activities } : {})}
           />
         )}
 

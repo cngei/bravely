@@ -6,7 +6,12 @@ import { SkillCard } from './ui/skill-card';
 import { PublishForm, ReviewForm } from './ui/leader-forms';
 import { Nav } from './ui/nav';
 import { managementAlerts, type ManagementAlerts } from '@/lib/notifications';
-import type { Role } from '@/lib/model';
+import {
+  CORE_ACTIVITIES,
+  CORE_ACTIVITIES_REQUIRED,
+  summariseActivities,
+  type Role,
+} from '@/lib/model';
 import { JoinPatrol } from './ui/join-patrol';
 import { Answers, EvidenceTimes, waiting } from './ui/evidence-view';
 import { attention, byAttention, IDLE_THRESHOLD, tally } from './ui/patrol-attention';
@@ -41,8 +46,6 @@ function TopBar({ name, role, alerts }: { name: string; role: Role; alerts: Mana
 
 function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlerts }) {
   const titleOf = (id: string) => data.skills.find((k) => k.id === id)?.title ?? id;
-  const evidenceFor = (skillId: string, targetId: string) =>
-    data.evidence.find((e) => e.skillId === skillId && e.targetId === targetId);
   // The spec asks for every uploaded proof with its state, not just the queue. `started` is
   // excluded: work has begun but nothing has been submitted, so there is nothing to review.
   // Pending first, then rejected, then approved; within a group the longest wait comes first.
@@ -70,7 +73,9 @@ function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlert
     >
       <div className="card-head">
         <h3>
-          {titleOf(evidence.skillId)} · {nameOf(evidence.targetId, evidence.targetType)}
+          {titleOf(evidence.skillId)}
+          {evidence.activity ? ` · Attività ${evidence.activity}` : ''} ·{' '}
+          {nameOf(evidence.targetId, evidence.targetType)}
         </h3>
         <span className="row">
           {evidence.form?.color && (
@@ -170,29 +175,28 @@ function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlert
 
             <h3>Skill iniziali di reparto</h3>
             <p className="muted">
-              Fino a quando queste due non sono verificate, tutte le skill di pattuglia restano
-              bloccate.
+              Ognuna ha {CORE_ACTIVITIES} attività, ciascuna con la sua prova. Finché in entrambe
+              non ne sono verificate almeno {CORE_ACTIVITIES_REQUIRED}, tutte le skill di pattuglia
+              restano bloccate.
             </p>
             <div className="stack" style={{ marginTop: '0.75rem' }}>
               {data.skills
                 .filter((skill) => skill.scope === 'troop')
                 .map((skill) => {
-                  const evidence = evidenceFor(skill.id, troop.id);
+                  // One proof per activity; troop skills carry no prerequisites, so never locked.
+                  const core = summariseActivities(
+                    data.evidence.filter((e) => e.skillId === skill.id && e.targetId === troop.id),
+                  );
                   return (
                     <SkillCard
                       key={skill.id}
                       skill={skill}
                       targetId={troop.id}
-                      // Troop skills carry no prerequisites, so they are never locked.
-                      status={
-                        evidence?.status === 'approved'
-                          ? 'completed'
-                          : (evidence?.status ?? 'available')
-                      }
+                      status={core.status}
                       missing={[]}
-                      evidence={evidence}
                       canSubmit
                       titleOf={titleOf}
+                      activities={core.activities}
                     />
                   );
                 })}

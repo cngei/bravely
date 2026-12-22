@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CORE_ACTIVITIES } from './model';
+import { CORE_ACTIVITIES, CORE_ACTIVITIES_REQUIRED, summariseActivities } from './model';
 import type {
   Actor,
   State,
@@ -107,6 +107,44 @@ function context(s: State, skill: Skill, targetId: string) {
     patrolId: skill.scope === 'patrol' ? target.id : undefined,
   };
 }
+/** The activity a proof of `skill` is for: required and in range on an initial skill, absent on a
+    patrol skill, which has a single proof per patrol. */
+export function proofActivity(skill: Skill, activity: number | undefined): number | undefined {
+  if (skill.scope === 'patrol') {
+    assert(activity === undefined, 400, 'INVALID_ACTIVITY', 'Questa skill non ha attività.');
+    return undefined;
+  }
+  assert(
+    activity !== undefined &&
+      Number.isInteger(activity) &&
+      activity >= 1 &&
+      activity <= CORE_ACTIVITIES,
+    400,
+    'INVALID_ACTIVITY',
+    `Indicare l’attività, da 1 a ${CORE_ACTIVITIES}.`,
+  );
+  return activity;
+}
+const proofOf = (s: State, skillId: string, targetId: string, activity: number | undefined) =>
+  s.evidence.find(
+    (e) => e.skillId === skillId && e.targetId === targetId && e.activity === activity,
+  );
+/** Approved activities of an initial skill for a troop, each counted once. */
+export const approvedActivities = (s: State, skillId: string, targetId: string) =>
+  new Set(
+    s.evidence
+      .filter((e) => e.skillId === skillId && e.targetId === targetId && e.status === 'approved')
+      .map((e) => e.activity),
+  ).size;
+/** Whether `target` has earned `skill`: one approved proof on a patrol skill, and
+    CORE_ACTIVITIES_REQUIRED approved activities on an initial skill. */
+export function earned(s: State, skill: Skill, targetId: string): boolean {
+  return skill.scope === 'troop'
+    ? approvedActivities(s, skill.id, targetId) >= CORE_ACTIVITIES_REQUIRED
+    : s.evidence.some(
+        (e) => e.skillId === skill.id && e.targetId === targetId && e.status === 'approved',
+      );
+}
 export function missingPrerequisites(s: State, skill: Skill, targetId: string): string[] {
   const ctx = context(s, skill, targetId);
   const needed = new Set<string>();
@@ -123,9 +161,7 @@ export function missingPrerequisites(s: State, skill: Skill, targetId: string): 
   return [...needed].filter((id) => {
     const k = skillById(s, id);
     const target = k.scope === 'troop' ? ctx.troopId : ctx.patrolId;
-    return !s.evidence.some(
-      (e) => e.skillId === id && e.targetId === target && e.status === 'approved',
-    );
+    return !target || !earned(s, k, target);
   });
 }
 export function canWriteTarget(s: State, a: Actor, skill: Skill, targetId: string) {
@@ -141,15 +177,16 @@ export function canWriteTarget(s: State, a: Actor, skill: Skill, targetId: strin
     );
   else manage(a, ctx.troopId);
 }
-export function writable(s: State, a: Actor, skill: Skill, targetId: string) {
+export function writable(s: State, a: Actor, skill: Skill, targetId: string, activity?: number) {
   canWriteTarget(s, a, skill, targetId);
+  const which = proofActivity(skill, activity);
   assert(
     missingPrerequisites(s, skill, targetId).length === 0,
     409,
     'PREREQUISITES_MISSING',
     'Completa tutti i prerequisiti antecedenti.',
   );
-  const e = s.evidence.find((e) => e.skillId === skill.id && e.targetId === targetId);
+  const e = proofOf(s, skill.id, targetId, which);
   assert(
     e?.status !== 'approved',
     409,
@@ -214,14 +251,22 @@ function validateGraph(skills: Skill[]) {
   }
   for (const k of skills) visit(k);
 }
-function start(s: State, a: Actor, skill: Skill, targetId: string, now: string): Evidence {
-  let e = writable(s, a, skill, targetId);
+function start(
+  s: State,
+  a: Actor,
+  skill: Skill,
+  targetId: string,
+  now: string,
+  activity?: number,
+): Evidence {
+  let e = writable(s, a, skill, targetId, activity);
   if (!e) {
     e = {
       id: randomUUID(),
       skillId: skill.id,
       targetId,
       targetType: skill.scope,
+      ...(activity === undefined ? {} : { activity }),
       startedAt: now,
       status: 'started',
     };
@@ -427,12 +472,14 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
       return u;
     }
     case 'startSkill':
-      return start(s, a, skillById(s, c.skillId), c.targetId, now);
+      return start(s, a, skillById(s, c.skillId), c.targetId, now, c.activity);
     case 'submitEvidence': {
       const skill = skillById(s, c.skillId);
-      writable(s, a, skill, c.targetId);
       const form = skill.forms.find((f) => f.id === c.formId);
       assert(form, 400, 'INVALID_FORM', 'Modalità non disponibile.');
+      // On an initial skill the form *is* the activity: its position says which proof this is.
+      const activity = skill.scope === 'troop' ? skill.forms.indexOf(form) + 1 : undefined;
+      writable(s, a, skill, c.targetId, activity);
       assert(
         Object.keys(c.answers).every((key) => form.fields.some((f) => f.id === key)),
         400,
@@ -481,7 +528,7 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
             );
         }
       }
-      const e = start(s, a, skill, c.targetId, now);
+      const e = start(s, a, skill, c.targetId, now, activity);
       // The id, not a copy: the form is immutable, so this pins the exact questions answered.
       e.formId = form.id;
       e.answers = structuredClone(c.answers);
@@ -627,9 +674,7 @@ export function canReadEvidence(s: State, a: Actor, e: Evidence): boolean {
     skill.public &&
     e.status === 'approved' &&
     e.publishedAt !== undefined &&
-    s.evidence.some(
-      (x) => x.skillId === skill.id && x.targetId === ownTarget && x.status === 'approved',
-    )
+    earned(s, skill, ownTarget)
   );
 }
 export function evidenceView(s: State, a: Actor, e: Evidence) {
@@ -665,8 +710,11 @@ export function canReadUpload(s: State, a: Actor, u: Upload): boolean {
 function progress(s: State, p: Patrol) {
   const skills = s.skills.map((k) => {
     const target = k.scope === 'troop' ? p.troopId : p.id,
-      e = s.evidence.find((e) => e.skillId === k.id && e.targetId === target),
       missing = missingPrerequisites(s, k, target);
+    // A patrol skill has one proof; an initial skill one per activity, see summariseActivities.
+    const proofs = s.evidence.filter((e) => e.skillId === k.id && e.targetId === target);
+    const e = k.scope === 'patrol' ? proofs[0] : undefined;
+    const core = k.scope === 'troop' ? summariseActivities(proofs) : undefined;
     return {
       skillId: k.id,
       targetId: target,
@@ -677,12 +725,14 @@ function progress(s: State, p: Patrol) {
       //
       // Whether the patrol may *act* is missingPrerequisites, not this field. The two were
       // conflated: callers gating on `status !== 'locked'` must gate on `missing.length === 0`.
-      status:
-        e?.status === 'approved'
+      status: core
+        ? core.status
+        : e?.status === 'approved'
           ? 'completed'
           : (e?.status ?? (missing.length ? 'locked' : 'available')),
       missingPrerequisites: missing,
-      startedAt: e?.startedAt,
+      startedAt: k.scope === 'troop' ? proofs.map((x) => x.startedAt).sort()[0] : e?.startedAt,
+      ...(core ? { activities: core.activities, approvedActivities: core.approved } : {}),
     };
   });
   const completed = skills.filter((k) => k.status === 'completed').length;
@@ -760,14 +810,7 @@ export function skillDetail(s: State, a: Actor, id: string) {
   active(s, a);
   const skill = skillById(s, id);
   const achievers = s.patrols
-    .filter((p) =>
-      s.evidence.some(
-        (e) =>
-          e.skillId === id &&
-          e.status === 'approved' &&
-          e.targetId === (skill.scope === 'troop' ? p.troopId : p.id),
-      ),
-    )
+    .filter((p) => earned(s, skill, skill.scope === 'troop' ? p.troopId : p.id))
     .map((p) => ({
       patrolId: p.id,
       patrolName: p.name,

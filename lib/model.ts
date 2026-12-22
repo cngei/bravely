@@ -86,11 +86,51 @@ export interface SkillDocument {
 
 /** Every initial skill has exactly this many activities, in fixed positions 1, 2, 3. */
 export const CORE_ACTIVITIES = 3;
+/** Approved activities of each initial skill that unlock the patrol skills, and that make the
+    initial skill count as earned. Whether «earned» should need all of them is still open. */
+export const CORE_ACTIVITIES_REQUIRED = 2;
+
+export interface ActivityState {
+  activity: number;
+  status?: Evidence['status'];
+  reason?: string;
+}
+/**
+ * Where an initial skill stands for one troop, from that troop's proofs of it: each activity's own
+ * state, how many are approved, and one overall status. Until enough are approved the overall
+ * status is the most urgent activity's: waiting for review, then rejected, then begun.
+ * Shared by the domain and the pages, so they never disagree on what "completed" means.
+ */
+export function summariseActivities(proofs: Pick<Evidence, 'activity' | 'status' | 'reason'>[]): {
+  activities: ActivityState[];
+  approved: number;
+  status: string;
+} {
+  const activities = Array.from({ length: CORE_ACTIVITIES }, (_, i) => {
+    const proof = proofs.find((p) => p.activity === i + 1);
+    return {
+      activity: i + 1,
+      ...(proof ? { status: proof.status } : {}),
+      ...(proof?.status === 'rejected' && proof.reason ? { reason: proof.reason } : {}),
+    };
+  });
+  const approved = activities.filter((a) => a.status === 'approved').length;
+  const status =
+    approved >= CORE_ACTIVITIES_REQUIRED
+      ? 'completed'
+      : ((['pending', 'rejected', 'started', 'approved'] as const).find((s) =>
+          activities.some((a) => a.status === s),
+        ) ?? 'available');
+  return { activities, approved, status };
+}
 export interface Evidence {
   id: string;
   skillId: string;
   targetId: string;
   targetType: 'troop' | 'patrol';
+  /** On an initial skill, which activity (1 to CORE_ACTIVITIES) this proof is for: each has its
+      own. Absent on a patrol skill, which has one proof per patrol. */
+  activity?: number;
   startedAt: string;
   submittedAt?: string;
   submittedBy?: string;
