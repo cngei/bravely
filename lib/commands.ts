@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Skill, SkillDraft } from './model';
 const id = z.string().min(1).max(150);
 const label = z.string().trim().min(1).max(300);
 const field = z
@@ -131,3 +132,14 @@ const SERIALIZED = new Set<Command['type']>([
   'reviewEvidence',
 ]);
 export const needsGlobalLock = (command: Command) => SERIALIZED.has(command.type);
+
+// The editable part of a skill, shaped for saveSkill. `revision`, the form ids and `document` are
+// assigned by the server and rejected by the strict schema, so they are dropped here. Nothing is
+// lost: saveSkill gives an unchanged form back its previous id and keeps the existing document.
+export function skillDraftOf(skill: Skill): SkillDraft {
+  const { revision: _revision, document: _document, forms, ...payload } = skill;
+  return {
+    ...payload,
+    forms: forms.map(({ id: _formId, skillId: _skillId, ...form }) => form),
+  };
+}

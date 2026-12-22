@@ -10,7 +10,7 @@ import {
   formById,
   attachSkillDocument,
 } from '../lib/domain';
-import { commandSchema, needsGlobalLock } from '../lib/commands';
+import { commandSchema, needsGlobalLock, skillDraftOf } from '../lib/commands';
 import { validateDocument, validateMedia } from '../lib/files';
 const admin: Actor = {
   id: 'admin',
@@ -405,6 +405,23 @@ describe('skill PDF', () => {
     attachSkillDocument(s, admin, 'a', doc);
     add(s);
     expect(s.skills.find((k) => k.id === 'a')?.document).toEqual(doc);
+  });
+
+  // The admin panel edits a skill by re-sending it. With a PDF attached, `document` used to ride
+  // along and the strict schema turned every edit into «Dati non validi».
+  it('does not block editing a skill that has one', () => {
+    const s = fixture();
+    add(s);
+    attachSkillDocument(s, admin, 'a', doc);
+    const skill = s.skills.find((k) => k.id === 'a')!;
+    const command = commandSchema.parse({
+      type: 'saveSkill',
+      skill: { ...skillDraftOf(skill), title: 'Rinominata' },
+    });
+    execute(s, admin, command);
+    const saved = s.skills.find((k) => k.id === 'a')!;
+    expect(saved.title).toBe('Rinominata');
+    expect(saved.document).toEqual(doc);
   });
 
   it('is not settable through the command schema', () => {
