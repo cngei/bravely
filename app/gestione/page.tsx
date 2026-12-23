@@ -81,7 +81,7 @@ export default async function GestionePage() {
               : 'Servizio non disponibile. Verifica Postgres e le migrazioni.'}
         </p>
         <a className="button-link" href="/auth/login">
-          Accedi con Keycloak
+          Accedi
         </a>
       </main>
     );

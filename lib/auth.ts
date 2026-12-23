@@ -140,7 +140,7 @@ export async function finishLogin(url: URL) {
 }
 export async function session(): Promise<LoginIdentity> {
   const raw = (await cookies()).get('bravely_session')?.value;
-  assert(raw, 401, 'UNAUTHENTICATED', 'Accedi con Keycloak.');
+  assert(raw, 401, 'UNAUTHENTICATED', 'Accedi per continuare.');
   const { rows } = await pool.query(
     'SELECT payload FROM sessions WHERE id=$1 AND expires_at>now()',
     [digest(raw)],
@@ -173,7 +173,7 @@ export function authError(error: unknown) {
     {
       error: {
         code: 'LOGIN_FAILED',
-        message: 'Accesso non riuscito. Verifica configurazione e disponibilità di Keycloak.',
+        message: 'Accesso non riuscito. Riprova tra qualche minuto.',
       },
     },
     { status: 502 },

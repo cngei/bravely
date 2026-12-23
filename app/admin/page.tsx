@@ -109,7 +109,7 @@ export default async function AdminPage({
               ? error.message
               : 'Servizio non disponibile. Verifica Postgres e le migrazioni.'}
         </p>
-        <a href="/auth/login">Accedi con Keycloak</a>
+        <a href="/auth/login">Accedi</a>
       </main>
     );
   }
