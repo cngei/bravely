@@ -535,8 +535,11 @@ strong {
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.07em;
+  /* Wraps instead of pushing the page wider than a phone: achievement titles are free text from
+     the admin panel and can be long. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0.42rem 1.25rem;
-  white-space: nowrap;
 }
 
 .ribbon[data-earned] {
