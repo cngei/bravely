@@ -86,7 +86,10 @@ export default async function AdminPage({
         <ThemePicker current={resolveTheme((await cookies()).get(THEME_COOKIE)?.value)} />
 
         <h2>Achievement</h2>
-        <AchievementsEditor initial={state.achievements} skillCount={state.skills.length} />
+        <AchievementsEditor
+          initial={state.achievements}
+          skillCount={state.skills.filter((k) => !k.optional).length}
+        />
 
         <h2>Reparti esterni</h2>
         <p className="muted">

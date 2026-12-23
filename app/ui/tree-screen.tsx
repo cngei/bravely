@@ -63,7 +63,7 @@ export function TreeScreen({
           <QuestMeter
             label="Cammino della pattuglia"
             value={selected.completed}
-            total={data.skills.length}
+            total={data.skills.filter((k) => !k.optional).length}
           />
           <div className="row">
             {selected.achievements.map((achievement) => (

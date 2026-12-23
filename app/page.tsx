@@ -242,7 +242,11 @@ function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlert
                     <QuestMeter
                       label="Cammino"
                       value={patrol.completed}
-                      total={patrol.skills.length}
+                      total={
+                        patrol.skills.filter(
+                          (k) => !data.skills.find((x) => x.id === k.skillId)?.optional,
+                        ).length
+                      }
                     />
                     {/* A chip per unlocked skill meant a wall of twenty to forty of them, where
                       "how many are waiting on me?" had to be answered by counting. The tally says
