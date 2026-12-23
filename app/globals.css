@@ -1571,3 +1571,14 @@ html .theme-egg.theme-egg button.theme-egg-mark:focus-visible {
   overflow-wrap: anywhere;
   text-transform: uppercase;
 }
+
+/* Achievements under the patrol's progress: one per line, each as wide as the column, so long
+   and short titles line up instead of forming a ragged row. */
+.achievements {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.achievements .ribbon {
+  width: 100%;
+}

@@ -66,7 +66,7 @@ export function TreeScreen({
             value={selected.completed}
             total={data.skills.filter((k) => !k.optional).length}
           />
-          <div className="row">
+          <div className="achievements">
             {selected.achievements.map((achievement) => (
               <span
                 key={achievement.id}
