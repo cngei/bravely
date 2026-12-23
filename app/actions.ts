@@ -349,12 +349,18 @@ export async function exportPatrolsAction(): Promise<{ csv?: string; error?: str
   }
 }
 
-// The look is a per-browser preference, but the switch is offered to admins only (PLAN, item K):
-// it is a preview of alternative designs, not a user setting yet. The value is checked against the
-// allowlist, so the cookie can never inject an arbitrary data-theme.
+// The look is a per-browser preference: the admin picker in /admin and, for everyone else, the
+// five-tap mark under the tree. The value is checked against the allowlist, so the cookie can
+// never inject an arbitrary data-theme.
 export async function setThemeAction(theme: string): Promise<ActionResult> {
-  const actor = await currentActor();
-  if (actor.role !== 'admin') return { error: 'Riservato all’amministrazione.' };
+  // Anyone signed in, explorers included (see app/ui/theme-egg.tsx): it only sets a cookie for
+  // their own browser and grants nothing. currentActor() still turns away a signed-out visitor.
+  try {
+    await currentActor();
+  } catch (error) {
+    if (error instanceof AppError) return { error: error.message };
+    throw error;
+  }
   if (!isTheme(theme)) return { error: 'Tema sconosciuto.' };
   (await cookies()).set(THEME_COOKIE, theme, {
     httpOnly: true,

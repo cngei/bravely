@@ -1525,3 +1525,36 @@ dialog.sheet::backdrop {
 .react-flow__node-trunk .react-flow__handle {
   opacity: 0;
 }
+
+/* The theme switch at the bottom of the tree (app/ui/theme-egg.tsx): small and unlabelled. */
+.theme-egg {
+  user-select: none;
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+  justify-content: flex-end;
+  margin: 2rem 0 0.5rem;
+}
+.theme-egg-mark {
+  opacity: 0.3;
+  /* Five quick taps must not select it, flash the tap highlight or open the long-press menu. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+/* Every state the button rules style (hover gradient, pressed shadow, focus ring), in both
+   themes: a tap leaves :hover set on touch screens. The doubled classes and the html prefix are
+   only there to outrank html[data-theme='moderno'] :is(button, .button-link):hover:not(:disabled),
+   which comes later in the cascade. */
+html .theme-egg.theme-egg button.theme-egg-mark,
+html .theme-egg.theme-egg button.theme-egg-mark:hover:not(:disabled),
+html .theme-egg.theme-egg button.theme-egg-mark:active:not(:disabled),
+html .theme-egg.theme-egg button.theme-egg-mark:focus,
+html .theme-egg.theme-egg button.theme-egg-mark:focus-visible {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  min-height: 0;
+  outline: none;
+  padding: 0.4rem;
+}
