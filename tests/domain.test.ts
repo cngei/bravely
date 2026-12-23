@@ -107,7 +107,7 @@ function approve(s: State, e: Evidence, a = admin) {
 /** Approves just enough of each initial skill to unlock the patrol skills: CORE_ACTIVITIES_REQUIRED
     activities, the first ones. */
 function unlock(s: State, troopId = 't1') {
-  for (const k of s.skills.filter((k) => k.scope === 'troop'))
+  for (const k of s.skills.filter((k) => k.scope === 'troop' && !k.optional))
     for (let activity = 1; activity <= CORE_ACTIVITIES_REQUIRED; activity++)
       approve(s, submit(s, k.id, troopId, admin, activity));
 }
@@ -607,6 +607,94 @@ describe('proofs of an initial skill, one per activity', () => {
       reason: 'Da rifare',
     });
     expect(() => submit(s, 'a', 'p1')).toThrow(/prerequisiti/);
+  });
+});
+describe('optional troop proof (the launch)', () => {
+  const launch = {
+    id: 'lancio',
+    title: 'Lancio',
+    description: '',
+    scope: 'troop' as const,
+    prerequisites: [],
+    public: false,
+    optional: true,
+    forms: [
+      {
+        title: 'Racconto del lancio',
+        fields: [
+          { id: 'description', label: 'Com’è andato?', type: 'text' as const, required: true },
+        ],
+      },
+    ],
+  };
+  const save = (s: State, skill: object) =>
+    execute(s, admin, { type: 'saveSkill', skill } as never);
+
+  it('is a troop skill with one colourless activity and no prerequisites', () => {
+    const s = fixture();
+    save(s, launch);
+    expect(() => save(s, { ...launch, id: 'x', scope: 'patrol' })).toThrow(/facoltativa/);
+    expect(() =>
+      save(s, { ...launch, id: 'x', forms: [launch.forms[0], launch.forms[0]] }),
+    ).toThrow(/facoltativa/);
+    expect(() =>
+      save(s, { ...launch, id: 'x', forms: [{ ...launch.forms[0], color: 'blue' }] }),
+    ).toThrow(/facoltativa/);
+    expect(() => save(s, { ...launch, id: 'x', prerequisites: ['initial-1'] })).toThrow();
+  });
+
+  it('does not count as a third initial skill', () => {
+    const s = fixture();
+    save(s, launch);
+    expect(s.skills.filter((k) => k.scope === 'troop')).toHaveLength(3);
+    add(s); // a further save re-validates the graph: still exactly two initial skills
+  });
+
+  it('can be sent at once, and one approval completes it', () => {
+    const s = fixture();
+    save(s, launch);
+    const e = submit(s, 'lancio', 't1', admin, 1);
+    expect(e.activity).toBe(1);
+    expect(() => submit(s, 'lancio', 't1', admin, 2)).toThrow();
+    approve(s, e);
+    const entry = (
+      dashboard(s, cr) as {
+        patrols: { id: string; skills: { skillId: string; status: string }[] }[];
+      }
+    ).patrols
+      .find((p) => p.id === 'p1')!
+      .skills.find((k) => k.skillId === 'lancio')!;
+    expect(entry.status).toBe('completed');
+  });
+
+  it('is never a prerequisite, and unlocks nothing', () => {
+    const s = fixture();
+    save(s, launch);
+    add(s);
+    expect(() => add(s, 'b', ['lancio'])).toThrow(/prerequisito/);
+    approve(s, submit(s, 'lancio', 't1', admin, 1));
+    expect(() => submit(s, 'a', 'p1')).toThrow(/prerequisiti/);
+    // And patrol skills do not wait for it either.
+    unlock(s);
+    expect(submit(s, 'a', 'p1').status).toBe('pending');
+  });
+
+  it('never counts towards an achievement', () => {
+    const s = fixture();
+    save(s, launch);
+    approve(s, submit(s, 'lancio', 't1', admin, 1));
+    const patrol = (
+      dashboard(s, cr) as { patrols: { id: string; completed: number }[] }
+    ).patrols.find((p) => p.id === 'p1')!;
+    expect(patrol.completed).toBe(0);
+  });
+
+  it('can be deleted like a patrol skill, and cannot change kind', () => {
+    const s = fixture();
+    save(s, launch);
+    expect(() => save(s, { ...launch, optional: false })).toThrow(/facoltativa/);
+    execute(s, admin, { type: 'deleteSkill', skillId: 'lancio' });
+    expect(s.skills.some((k) => k.id === 'lancio')).toBe(false);
   });
 });
 describe('skill PDF', () => {

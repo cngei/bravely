@@ -42,8 +42,9 @@ export default async function SkillFormsPage({ params }: { params: Promise<{ ski
         {skill.scope === 'troop' ? (
           <>
             <p className="muted">
-              Una skill iniziale ha sempre {CORE_ACTIVITIES} attività, senza colore. Ognuna si
-              spiega con i suoi PDF e chiede una descrizione breve di cosa è stato fatto.
+              {skill.optional
+                ? 'Una prova facoltativa di reparto ha una sola attività, senza colore: si spiega con i suoi PDF e chiede una descrizione breve. Si può fare subito, non conta per gli achievement e non sblocca altre skill.'
+                : `Una skill iniziale ha sempre ${CORE_ACTIVITIES} attività, senza colore. Ognuna si spiega con i suoi PDF e chiede una descrizione breve di cosa è stato fatto.`}
             </p>
           </>
         ) : (

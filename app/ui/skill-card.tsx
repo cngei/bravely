@@ -57,7 +57,12 @@ export function SkillCard({
       </div>
       {skill.description && <p className="muted">{skill.description}</p>}
 
-      {core && (
+      {core && skill.optional && (
+        <p className="muted">
+          Facoltativa: non conta per gli achievement e non sblocca altre skill.
+        </p>
+      )}
+      {core && !skill.optional && (
         <p className="muted">
           {activities.filter((a) => a.status === 'approved').length} di {CORE_ACTIVITIES} attività
           verificate · ne servono {CORE_ACTIVITIES_REQUIRED} per sbloccare le skill di pattuglia.

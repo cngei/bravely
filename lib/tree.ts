@@ -121,17 +121,28 @@ export function layout(skills: Skill[]): Tree {
     return depth;
   };
 
+  // Optional troop proofs (the launch) stand apart: no prerequisites, never one, so they belong to
+  // no level. They get their own row under the trunk, at depth -1, and no lines at all.
+  const optional = skills
+    .filter((skill) => skill.optional)
+    .sort((a, b) => a.title.localeCompare(b.title, 'it'));
   const byDepth = new Map<number, Skill[]>();
-  for (const skill of skills) {
+  for (const skill of skills.filter((skill) => !skill.optional)) {
     const depth = depthOf(skill.id);
     byDepth.set(depth, [...(byDepth.get(depth) ?? []), skill]);
   }
-  const layers = Array.from({ length: Math.max(...byDepth.keys()) + 1 }, (_, depth) =>
+  const layers = Array.from({ length: Math.max(0, ...byDepth.keys()) + 1 }, (_, depth) =>
     (byDepth.get(depth) ?? []).sort((a, b) => a.title.localeCompare(b.title, 'it')),
   );
 
-  // Each level is cut into crown-shaped rows; the rows of all levels stack from the bottom.
+  // Each level is cut into crown-shaped rows; the rows of all levels stack from the bottom, with
+  // the optional proofs below everything.
   const rows: { depth: number; skills: Skill[] }[] = [];
+  let taken = 0;
+  for (const size of crownRows(optional.length)) {
+    rows.push({ depth: -1, skills: optional.slice(taken, taken + size) });
+    taken += size;
+  }
   layers.forEach((layer, depth) => {
     let next = 0;
     for (const size of crownRows(layer.length)) {
@@ -162,7 +173,8 @@ export function layout(skills: Skill[]): Tree {
   });
 
   const placed = new Map(nodes.map((node) => [node.skill.id, node]));
-  const trunk = nodes.filter((node) => node.skill.scope === 'troop');
+  // The trunk is the two initial skills only; an optional proof hangs below, unconnected.
+  const trunk = nodes.filter((node) => node.skill.scope === 'troop' && !node.skill.optional);
   const junction = trunk.length
     ? {
         x: trunk.reduce((sum, node) => sum + node.x + NODE.w / 2, 0) / trunk.length,

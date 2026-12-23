@@ -286,6 +286,19 @@ const STARTER_FORM: SkillFormDraft = {
   fields: [{ id: 'racconto', label: 'Com’è andata la prova?', type: 'text', required: true }],
 };
 
+// An optional proof's single activity: no colour, a short account like the initial skills'.
+const STARTER_ACTIVITY: SkillFormDraft = {
+  title: 'Attività',
+  fields: [
+    {
+      id: 'description',
+      label: 'Descrivi brevemente la prova svolta',
+      type: 'text',
+      required: true,
+    },
+  ],
+};
+
 export async function createSkillAction(
   _previous: ActionResult,
   data: FormData,
@@ -296,17 +309,20 @@ export async function createSkillAction(
   return runWith((state) => {
     if (state.skills.some((k) => k.id === id))
       throw new AppError(409, 'DUPLICATE', `Esiste già una skill con id "${id}".`);
+    // A patrol skill, or an optional troop proof such as the launch. Never a third initial
+    // skill: validateGraph() requires exactly two, forever.
+    const optional = field(data, 'kind') === 'optional';
     return {
       type: 'saveSkill',
-      // Always patrol scope: validateGraph() requires exactly two troop skills, forever.
       skill: {
         id,
         title,
         description: field(data, 'description'),
-        scope: 'patrol' as const,
+        scope: optional ? ('troop' as const) : ('patrol' as const),
         prerequisites: [],
         public: false,
-        forms: [STARTER_FORM],
+        ...(optional ? { optional: true } : {}),
+        forms: [optional ? STARTER_ACTIVITY : STARTER_FORM],
       },
     };
   });

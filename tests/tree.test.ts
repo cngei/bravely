@@ -255,3 +255,24 @@ describe('trunk lines through a crown of several rows', () => {
     }
   });
 });
+
+describe('optional troop proof in the tree', () => {
+  const tree = layout([
+    skill('initial-1', 'troop'),
+    skill('initial-2', 'troop'),
+    { ...skill('lancio', 'troop'), optional: true },
+    skill('a', 'patrol'),
+  ]);
+  const at = (id: string) => tree.nodes.find((n) => n.skill.id === id)!;
+
+  it('sits on its own row below the trunk', () => {
+    expect(at('lancio').depth).toBe(-1);
+    expect(at('lancio').y).toBeGreaterThan(at('initial-1').y);
+    expect(at('lancio').y + NODE.h).toBe(tree.height);
+  });
+
+  it('has no lines and stays out of the trunk junction', () => {
+    expect(tree.edges.some((e) => e.from === 'lancio' || e.to === 'lancio')).toBe(false);
+    expect(tree.junction?.x).toBe((at('initial-1').x + at('initial-2').x + NODE.w) / 2);
+  });
+});

@@ -7,6 +7,8 @@ import { PublishForm, ReviewForm } from './ui/leader-forms';
 import { Nav } from './ui/nav';
 import { managementAlerts, type ManagementAlerts } from '@/lib/notifications';
 import {
+  activityRule,
+  isCore,
   CORE_ACTIVITIES,
   CORE_ACTIVITIES_REQUIRED,
   summariseActivities,
@@ -74,8 +76,10 @@ function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlert
       <div className="card-head">
         <h3>
           {titleOf(evidence.skillId)}
-          {evidence.activity ? ` · Attività ${evidence.activity}` : ''} ·{' '}
-          {nameOf(evidence.targetId, evidence.targetType)}
+          {evidence.activity && !data.skills.find((k) => k.id === evidence.skillId)?.optional
+            ? ` · Attività ${evidence.activity}`
+            : ''}{' '}
+          · {nameOf(evidence.targetId, evidence.targetType)}
         </h3>
         <span className="row">
           {evidence.form?.color && (
@@ -169,6 +173,25 @@ function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlert
       {data.troops.map((troop) => {
         const patrols = data.patrols.filter((p) => p.troopId === troop.id);
         const people = data.people.filter((p) => p.troopId === troop.id);
+        // One proof per activity; troop skills carry no prerequisites, so they are never locked.
+        const troopCard = (skill: (typeof data.skills)[number]) => {
+          const state = summariseActivities(
+            data.evidence.filter((e) => e.skillId === skill.id && e.targetId === troop.id),
+            activityRule(skill),
+          );
+          return (
+            <SkillCard
+              key={skill.id}
+              skill={skill}
+              targetId={troop.id}
+              status={state.status}
+              missing={[]}
+              canSubmit
+              titleOf={titleOf}
+              activities={state.activities}
+            />
+          );
+        };
         return (
           <section key={troop.id}>
             <h2>{troop.name}</h2>
@@ -180,27 +203,21 @@ function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlert
               restano bloccate.
             </p>
             <div className="stack" style={{ marginTop: '0.75rem' }}>
-              {data.skills
-                .filter((skill) => skill.scope === 'troop')
-                .map((skill) => {
-                  // One proof per activity; troop skills carry no prerequisites, so never locked.
-                  const core = summariseActivities(
-                    data.evidence.filter((e) => e.skillId === skill.id && e.targetId === troop.id),
-                  );
-                  return (
-                    <SkillCard
-                      key={skill.id}
-                      skill={skill}
-                      targetId={troop.id}
-                      status={core.status}
-                      missing={[]}
-                      canSubmit
-                      titleOf={titleOf}
-                      activities={core.activities}
-                    />
-                  );
-                })}
+              {data.skills.filter(isCore).map(troopCard)}
             </div>
+
+            {data.skills.some((skill) => skill.optional) && (
+              <>
+                <h3 style={{ marginTop: '2rem' }}>Prove facoltative di reparto</h3>
+                <p className="muted">
+                  Si possono fare subito. Non contano per gli achievement e non sbloccano altre
+                  skill.
+                </p>
+                <div className="stack" style={{ marginTop: '0.75rem' }}>
+                  {data.skills.filter((skill) => skill.optional).map(troopCard)}
+                </div>
+              </>
+            )}
 
             <h3 style={{ marginTop: '2rem' }}>Pattuglie</h3>
             {patrols.length === 0 && <p className="muted">Nessuna pattuglia in questo reparto.</p>}

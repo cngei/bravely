@@ -74,6 +74,9 @@ export interface Skill {
   /** Explanatory PDFs in upload order, bytes in `files`. Server-assigned: saveSkill must carry
       them forward, because the admin form never sends them back. */
   documents: SkillDocument[];
+  /** An optional troop proof, like the launch: one colourless activity, available at once, never
+      a prerequisite and never counted towards achievements. Always troop-scoped. */
+  optional?: boolean;
 }
 export interface SkillDocument {
   id: string;
@@ -90,6 +93,15 @@ export const CORE_ACTIVITIES = 3;
     initial skill count as earned. Whether «earned» should need all of them is still open. */
 export const CORE_ACTIVITIES_REQUIRED = 2;
 
+/** One of the two initial skills, as opposed to an optional troop proof or a patrol skill. */
+export const isCore = (skill: Pick<Skill, 'scope' | 'optional'>) =>
+  skill.scope === 'troop' && !skill.optional;
+/** Activities a troop skill has, and how many must be approved to earn it. */
+export const activityRule = (skill: Pick<Skill, 'optional'>) =>
+  skill.optional
+    ? { count: 1, required: 1 }
+    : { count: CORE_ACTIVITIES, required: CORE_ACTIVITIES_REQUIRED };
+
 export interface ActivityState {
   activity: number;
   status?: Evidence['status'];
@@ -101,12 +113,11 @@ export interface ActivityState {
  * status is the most urgent activity's: waiting for review, then rejected, then begun.
  * Shared by the domain and the pages, so they never disagree on what "completed" means.
  */
-export function summariseActivities(proofs: Pick<Evidence, 'activity' | 'status' | 'reason'>[]): {
-  activities: ActivityState[];
-  approved: number;
-  status: string;
-} {
-  const activities = Array.from({ length: CORE_ACTIVITIES }, (_, i) => {
+export function summariseActivities(
+  proofs: Pick<Evidence, 'activity' | 'status' | 'reason'>[],
+  rule: { count: number; required: number } = activityRule({}),
+): { activities: ActivityState[]; approved: number; status: string } {
+  const activities = Array.from({ length: rule.count }, (_, i) => {
     const proof = proofs.find((p) => p.activity === i + 1);
     return {
       activity: i + 1,
@@ -116,7 +127,7 @@ export function summariseActivities(proofs: Pick<Evidence, 'activity' | 'status'
   });
   const approved = activities.filter((a) => a.status === 'approved').length;
   const status =
-    approved >= CORE_ACTIVITIES_REQUIRED
+    approved >= rule.required
       ? 'completed'
       : ((['pending', 'rejected', 'started', 'approved'] as const).find((s) =>
           activities.some((a) => a.status === s),

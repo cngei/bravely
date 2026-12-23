@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CORE_ACTIVITIES, CORE_ACTIVITIES_REQUIRED, summariseActivities } from './model';
+import { activityRule, CORE_ACTIVITIES, isCore, summariseActivities } from './model';
 import type {
   Actor,
   State,
@@ -61,10 +61,10 @@ export function attachSkillDocument(s: State, a: Actor, skillId: string, documen
     assert(
       Number.isInteger(document.activity) &&
         document.activity! >= 1 &&
-        document.activity! <= CORE_ACTIVITIES,
+        document.activity! <= activityRule(skill).count,
       400,
       'INVALID_UPLOAD',
-      `Indicare l’attività (da 1 a ${CORE_ACTIVITIES}) a cui appartiene il PDF.`,
+      `Indicare l’attività (da 1 a ${activityRule(skill).count}) a cui appartiene il PDF.`,
     );
   else
     assert(
@@ -118,10 +118,10 @@ export function proofActivity(skill: Skill, activity: number | undefined): numbe
     activity !== undefined &&
       Number.isInteger(activity) &&
       activity >= 1 &&
-      activity <= CORE_ACTIVITIES,
+      activity <= activityRule(skill).count,
     400,
     'INVALID_ACTIVITY',
-    `Indicare l’attività, da 1 a ${CORE_ACTIVITIES}.`,
+    `Indicare l’attività, da 1 a ${activityRule(skill).count}.`,
   );
   return activity;
 }
@@ -136,11 +136,11 @@ export const approvedActivities = (s: State, skillId: string, targetId: string) 
       .filter((e) => e.skillId === skillId && e.targetId === targetId && e.status === 'approved')
       .map((e) => e.activity),
   ).size;
-/** Whether `target` has earned `skill`: one approved proof on a patrol skill, and
-    CORE_ACTIVITIES_REQUIRED approved activities on an initial skill. */
+/** Whether `target` has earned `skill`: one approved proof on a patrol skill, and the activities
+    activityRule asks for on a troop skill (two of three on an initial skill). */
 export function earned(s: State, skill: Skill, targetId: string): boolean {
   return skill.scope === 'troop'
-    ? approvedActivities(s, skill.id, targetId) >= CORE_ACTIVITIES_REQUIRED
+    ? approvedActivities(s, skill.id, targetId) >= activityRule(skill).required
     : s.evidence.some(
         (e) => e.skillId === skill.id && e.targetId === targetId && e.status === 'approved',
       );
@@ -157,7 +157,8 @@ export function missingPrerequisites(s: State, skill: Skill, targetId: string): 
   }
   visit(skill);
   if (skill.scope === 'patrol')
-    for (const k of s.skills.filter((k) => k.scope === 'troop')) needed.add(k.id);
+    // The two initial skills only: an optional troop proof is never anyone's prerequisite.
+    for (const k of s.skills.filter(isCore)) needed.add(k.id);
   return [...needed].filter((id) => {
     const k = skillById(s, id);
     const target = k.scope === 'troop' ? ctx.troopId : ctx.patrolId;
@@ -223,7 +224,7 @@ function sameQuestions(a: SkillForm, b: SkillFormDraft): boolean {
 }
 function validateGraph(skills: Skill[]) {
   assert(
-    skills.filter((k) => k.scope === 'troop').length === 2,
+    skills.filter(isCore).length === 2,
     400,
     'INITIAL_SKILLS',
     'Sono richieste esattamente due skill iniziali di reparto.',
@@ -243,6 +244,13 @@ function validateGraph(skills: Skill[]) {
     );
     for (const id of k.prerequisites) {
       const p = skills.find((k) => k.id === id);
+      // An optional proof stands alone: nothing may build on it.
+      assert(
+        !p?.optional,
+        400,
+        'OPTIONAL_SKILL',
+        'Una prova facoltativa non può essere prerequisito di altre skill.',
+      );
       assert(p, 400, 'UNKNOWN_PREREQUISITE', 'Prerequisito inesistente.');
       visit(p);
     }
@@ -352,9 +360,26 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
         'SCOPE_IMMUTABLE',
         'Non è possibile cambiare l’ambito di una skill.',
       );
+      assert(
+        !old || Boolean(old.optional) === Boolean(c.skill.optional),
+        409,
+        'SCOPE_IMMUTABLE',
+        'Non è possibile rendere facoltativa una skill esistente, né il contrario.',
+      );
       // An initial skill is CORE_ACTIVITIES steps without colour; a patrol skill offers coloured
       // alternatives. Mixing the two would leave a proof that counts as neither.
-      if (c.skill.scope === 'troop')
+      // An optional proof is a troop skill with a single colourless activity and no prerequisites.
+      if (c.skill.optional)
+        assert(
+          c.skill.scope === 'troop' &&
+            c.skill.forms.length === 1 &&
+            !c.skill.forms[0].color &&
+            c.skill.prerequisites.length === 0,
+          400,
+          'OPTIONAL_SKILL',
+          'Una prova facoltativa è di reparto, ha una sola attività senza colore e nessun prerequisito.',
+        );
+      else if (c.skill.scope === 'troop')
         assert(
           c.skill.forms.length === CORE_ACTIVITIES && c.skill.forms.every((f) => !f.color),
           400,
@@ -606,7 +631,7 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
       admin(a);
       const skill = skillById(s, c.skillId);
       assert(
-        skill.scope !== 'troop',
+        !isCore(skill),
         409,
         'INITIAL_SKILLS',
         'Le due skill iniziali di reparto non si possono eliminare.',
@@ -714,7 +739,7 @@ function progress(s: State, p: Patrol) {
     // A patrol skill has one proof; an initial skill one per activity, see summariseActivities.
     const proofs = s.evidence.filter((e) => e.skillId === k.id && e.targetId === target);
     const e = k.scope === 'patrol' ? proofs[0] : undefined;
-    const core = k.scope === 'troop' ? summariseActivities(proofs) : undefined;
+    const core = k.scope === 'troop' ? summariseActivities(proofs, activityRule(k)) : undefined;
     return {
       skillId: k.id,
       targetId: target,
@@ -735,7 +760,11 @@ function progress(s: State, p: Patrol) {
       ...(core ? { activities: core.activities, approvedActivities: core.approved } : {}),
     };
   });
-  const completed = skills.filter((k) => k.status === 'completed').length;
+  // An optional proof shows as completed but never counts towards an achievement.
+  const optional = new Set(s.skills.filter((k) => k.optional).map((k) => k.id));
+  const completed = skills.filter(
+    (k) => k.status === 'completed' && !optional.has(k.skillId),
+  ).length;
   return {
     ...p,
     skills,

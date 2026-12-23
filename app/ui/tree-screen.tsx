@@ -95,6 +95,7 @@ export function TreeScreen({
             // them would be serialised into the client payload for three visible lines.
             description: summarise(node.skill.description),
             scope: node.skill.scope,
+            optional: node.skill.optional,
             // Field ids included: the sheet now submits, and EvidenceForm keys answers by them.
             forms: node.skill.forms,
             missing: (entry?.missingPrerequisites ?? []).map(titleOf),

@@ -34,6 +34,7 @@ export const commandSchema = z.discriminatedUnion('type', [
           prerequisites: z.array(id).max(100),
           forms: z.array(form).min(1).max(8),
           public: z.boolean(),
+          optional: z.boolean().optional(),
         })
         .strict(),
     })

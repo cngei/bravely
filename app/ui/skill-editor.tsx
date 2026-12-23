@@ -40,6 +40,7 @@ export interface EditorSkill {
   prerequisites: string[];
   public: boolean;
   revision: number;
+  optional?: boolean;
   x: number;
   y: number;
 }
@@ -53,7 +54,13 @@ export interface EditorEdge {
   points?: { x: number; y: number }[];
 }
 
-type EditorData = { title: string; id: string; scope: 'troop' | 'patrol'; isPublic: boolean };
+type EditorData = {
+  title: string;
+  id: string;
+  scope: 'troop' | 'patrol';
+  isPublic: boolean;
+  optional?: boolean;
+};
 
 function EditorNode({ data, selected }: NodeProps<Node<EditorData>>) {
   return (
@@ -64,11 +71,16 @@ function EditorNode({ data, selected }: NodeProps<Node<EditorData>>) {
         <span className="editor-node-title">{data.title}</span>
         <span className="editor-node-id">{data.id}</span>
         <span className="editor-node-tags">
-          {data.scope === 'troop' ? 'reparto' : 'pattuglia'}
+          {data.optional
+            ? 'facoltativa · reparto'
+            : data.scope === 'troop'
+              ? 'reparto'
+              : 'pattuglia'}
           {data.isPublic ? ' · allegati pubblici' : ''}
         </span>
       </div>
-      <Handle type="source" position={Position.Top} />
+      {/* Nothing may build on an optional proof, so it offers no source handle either. */}
+      {!data.optional && <Handle type="source" position={Position.Top} />}
     </>
   );
 }
@@ -128,6 +140,7 @@ export function SkillEditor({
           id: skill.id,
           scope: skill.scope,
           isPublic: skill.public,
+          optional: skill.optional,
         },
       })),
       ...junctionNodes(junction),
@@ -161,6 +174,7 @@ export function SkillEditor({
     if (!connection.source || !connection.target) return false;
     if (connection.source === connection.target) return false;
     if (connection.source === TRUNK || connection.target === TRUNK) return false;
+    if (skills.find((skill) => skill.id === connection.source)?.optional) return false;
     return skills.find((skill) => skill.id === connection.target)?.scope === 'patrol';
   };
 
@@ -216,7 +230,11 @@ export function SkillEditor({
             <h3>{selected.title}</h3>
             <p className="muted">
               <code>{selected.id}</code> · revisione {selected.revision} ·{' '}
-              {selected.scope === 'troop' ? 'skill iniziale di reparto' : 'skill di pattuglia'}
+              {selected.optional
+                ? 'prova facoltativa di reparto'
+                : selected.scope === 'troop'
+                  ? 'skill iniziale di reparto'
+                  : 'skill di pattuglia'}
             </p>
 
             {/* Stays an <a> because it navigates: middle-click and open-in-new-tab keep working.
@@ -240,7 +258,7 @@ export function SkillEditor({
             {/* Keyed so switching selection resets the uncontrolled inputs to the new skill. */}
             <SkillMetaForm key={selected.id} skill={selected} />
 
-            {selected.scope === 'patrol' && (
+            {(selected.scope === 'patrol' || selected.optional) && (
               <DeleteSkill
                 key={`delete-${selected.id}`}
                 skillId={selected.id}
@@ -332,10 +350,16 @@ function Prerequisites({
   const [choice, setChoice] = useState('');
   const titleOf = (id: string) => skills.find((s) => s.id === id)?.title ?? id;
   // Troop skills may never have prerequisites, so there is nothing to offer them.
+  if (skill.optional)
+    return (
+      <p className="muted">
+        Una prova facoltativa non ha prerequisiti e non è prerequisito di nessuna skill.
+      </p>
+    );
   if (skill.scope === 'troop')
     return <p className="muted">Le skill iniziali di reparto non hanno prerequisiti.</p>;
   const candidates = skills.filter(
-    (other) => other.id !== skill.id && !skill.prerequisites.includes(other.id),
+    (other) => other.id !== skill.id && !skill.prerequisites.includes(other.id) && !other.optional,
   );
   return (
     <section style={{ marginTop: '0.75rem' }}>
@@ -452,8 +476,17 @@ function NewSkillForm() {
       </label>
       <textarea id="new-description" name="description" rows={3} maxLength={10000} />
 
+      <label htmlFor="new-kind" style={{ marginTop: '0.75rem' }}>
+        Tipo
+      </label>
+      <select id="new-kind" name="kind" defaultValue="patrol">
+        <option value="patrol">Skill di pattuglia</option>
+        <option value="optional">Prova facoltativa di reparto (es. il lancio)</option>
+      </select>
       <p className="muted">
-        Nasce come skill di pattuglia, senza prerequisiti, con un solo form blu da personalizzare.
+        Una skill di pattuglia nasce senza prerequisiti, con un solo form blu da personalizzare. Una
+        prova facoltativa è di reparto, ha una sola attività, si può fare subito e non conta per gli
+        achievement né per sbloccare altre skill.
       </p>
       <div className="row">
         <button type="submit" disabled={pending}>

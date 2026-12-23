@@ -30,6 +30,8 @@ export interface GraphNode {
   /** Already truncated by the server: Skill.description allows up to 10000 characters. */
   description: string;
   scope: 'troop' | 'patrol';
+  /** An optional troop proof, like the launch: labelled, unconnected. */
+  optional?: boolean;
   status?: string;
   /** The form colour the patrol actually chose, once there is evidence. */
   color?: 'blue' | 'amber';
@@ -67,6 +69,7 @@ type SkillData = {
   title: string;
   description: string;
   scope: 'troop' | 'patrol';
+  optional?: boolean;
   status?: string;
   color?: 'blue' | 'amber';
 };
@@ -120,9 +123,11 @@ function Pip({ status, color }: { status?: string; color?: 'blue' | 'amber' }) {
 function SkillNode({ data }: NodeProps<Node<SkillData>>) {
   const label = data.status
     ? (STATUS_LABELS[data.status] ?? data.status)
-    : data.scope === 'troop'
-      ? 'Reparto'
-      : 'Pattuglia';
+    : data.optional
+      ? 'Facoltativa'
+      : data.scope === 'troop'
+        ? 'Reparto'
+        : 'Pattuglia';
   return (
     <>
       <Handle type="target" position={Position.Bottom} className="tree-handle" />
@@ -202,6 +207,7 @@ export function SkillGraph({
           title: node.title,
           description: node.description,
           scope: node.scope,
+          optional: node.optional,
           status: node.status,
           color: node.color,
         },

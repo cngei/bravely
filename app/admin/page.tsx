@@ -64,6 +64,7 @@ export default async function AdminPage({
             scope: skill.scope,
             prerequisites: skill.prerequisites,
             public: skill.public,
+            optional: skill.optional,
             revision: skill.revision,
             x: placed.get(skill.id)?.x ?? 0,
             y: placed.get(skill.id)?.y ?? 0,
