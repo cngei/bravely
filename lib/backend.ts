@@ -87,7 +87,8 @@ export async function resolveIdentity(
       people: [],
       syncTroopIds: [],
     };
-  if (!/^\d+$/.test(identity.username))
+  // CNGEI test accounts can have negative tessera numbers.
+  if (!/^-?\d+$/.test(identity.username))
     return {
       actor: {
         id: `oidc:${identity.subject}`,

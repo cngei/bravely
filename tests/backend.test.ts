@@ -52,6 +52,20 @@ describe('CNGEI backend adapter', () => {
     expect(JSON.stringify(s)).not.toContain('private');
     expect(s.troops[0].name).toBe('Roma 1 — Reparto');
   });
+  it('resolves a negative test tessera using the current unit duties', async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      Response.json(url.endsWith('/persona/me') ? person('cr', [duty('CR', 't1')]) : []),
+    );
+    const { actor } = await resolveIdentity({ ...identity, username: '-7' }, initialState());
+    expect(actor).toMatchObject({ role: 'leader', troopIds: ['t1'] });
+  });
+  it.each(['-', '--7', '7-1', 'guest'])('skips CNGEI lookup for username %s', async (username) => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const { actor } = await resolveIdentity({ ...identity, username }, initialState());
+    expect(fetch).not.toHaveBeenCalled();
+    expect(actor.role).toBe('explorer');
+  });
   it('realm CR role alone does not confer management scope', async () => {
     vi.stubGlobal(
       'fetch',
