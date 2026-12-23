@@ -1558,3 +1558,16 @@ html .theme-egg.theme-egg button.theme-egg-mark:focus-visible {
   outline: none;
   padding: 0.4rem;
 }
+
+/* The patrol being shown, under the page title: a name, not a note. Smaller than the h1 (1.55rem)
+   but set in the display face, capitals and wide tracking, so it reads as a heading. */
+.patrol-name {
+  color: var(--green-ink);
+  font-family: var(--display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}

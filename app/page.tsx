@@ -30,7 +30,18 @@ const ROLES: Record<string, string> = {
   explorer: 'esploratore',
 };
 
-function TopBar({ name, role, alerts }: { name: string; role: Role; alerts: ManagementAlerts }) {
+function TopBar({
+  name,
+  role,
+  alerts,
+  patrol,
+}: {
+  name: string;
+  role: Role;
+  alerts: ManagementAlerts;
+  /** The explorer's own patrol, shown under the greeting. */
+  patrol?: string;
+}) {
   return (
     <>
       <Banner>
@@ -39,6 +50,7 @@ function TopBar({ name, role, alerts }: { name: string; role: Role; alerts: Mana
       <div className="topbar">
         <div>
           <h1>Ciao, {name.split(' ')[0]}</h1>
+          {patrol && <p className="patrol-name">{patrol}</p>}
           <p className="muted">{ROLES[role] ?? role}</p>
         </div>
       </div>
@@ -309,7 +321,14 @@ export default async function Home() {
     const alerts = managementAlerts(state.people, actor);
     return (
       <main>
-        <TopBar name={data.user.name} role={data.user.role} alerts={alerts} />
+        <TopBar
+          name={data.user.name}
+          role={data.user.role}
+          alerts={alerts}
+          patrol={
+            actor.role === 'explorer' && 'patrols' in data ? data.patrols[0]?.name : undefined
+          }
+        />
         {!('patrols' in data) ? (
           <JoinPatrol patrols={data.joinablePatrols} message={data.message} />
         ) : actor.role === 'explorer' ? (

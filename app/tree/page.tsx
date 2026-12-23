@@ -40,6 +40,7 @@ export default async function TreePage({
       <main>
         <Header
           nav={nav}
+          patrol={selected !== undefined}
           subtitle={
             selected ? selected.name : 'Struttura del percorso — nessuna pattuglia da seguire'
           }
@@ -81,9 +82,12 @@ export default async function TreePage({
 
 function Header({
   subtitle,
+  patrol,
   nav,
 }: {
   subtitle: string;
+  /** Whether the subtitle is the patrol being shown, which reads as a name rather than a note. */
+  patrol?: boolean;
   nav?: { role: Role; alerts?: ManagementAlerts };
 }) {
   return (
@@ -92,7 +96,7 @@ function Header({
       <div className="topbar">
         <div>
           <h1>Albero delle skill</h1>
-          {subtitle && <p className="muted">{subtitle}</p>}
+          {subtitle && <p className={patrol ? 'patrol-name' : 'muted'}>{subtitle}</p>}
         </div>
       </div>
     </>
