@@ -29,21 +29,21 @@ export function ExplorerTable({
   if (people.length === 0)
     return (
       <p className="muted">
-        Nessun esploratore in questo reparto. L’elenco arriva dalle anagrafiche CNGEI e si aggiorna
-        a ogni accesso.
+        Non ci sono esplo in questo reparto. L’elenco arriva dalle anagrafiche CNGEI e si aggiorna a
+        ogni accesso.
       </p>
     );
 
   return (
     <>
       {patrols.length === 0 && (
-        <p className="muted">Crea prima una pattuglia per poter assegnare gli esploratori.</p>
+        <p className="muted">Crea prima una pattuglia: servirà per assegnare ogni esplo.</p>
       )}
       <div className="table-scroll">
         <table className="data">
           <thead>
             <tr>
-              <th>Esploratore</th>
+              <th>Esplo</th>
               <th>Pattuglia</th>
               <th>Assegna</th>
             </tr>
@@ -72,7 +72,7 @@ function Row({
   return (
     <tr>
       {/* data-label drives the phone layout, where the table collapses into cards. */}
-      <td data-label="Esploratore">
+      <td data-label="Esplo">
         <strong>{person.name}</strong>
       </td>
       <td data-label="Pattuglia">

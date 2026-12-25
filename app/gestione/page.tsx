@@ -59,7 +59,7 @@ export default async function GestionePage() {
               <h3>Pattuglie · {patrols.length}</h3>
               <CreatePatrolForm troopId={troop.id} />
 
-              <h3 style={{ marginTop: '2rem' }}>Esploratori del reparto · {people.length}</h3>
+              <h3 style={{ marginTop: '2rem' }}>Esplo del reparto · {people.length}</h3>
               {/* Always rendered: the roster is how a leader starts, so it must not depend on a
                   patrol already existing. */}
               <ExplorerTable people={people} patrols={patrols} />

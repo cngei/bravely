@@ -311,14 +311,14 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
     case 'assignExplorer': {
       const p = s.people.find((p) => p.id === c.personId),
         ptg = s.patrols.find((p) => p.id === c.patrolId);
-      assert(p && ptg, 404, 'NOT_FOUND', 'Esploratore o pattuglia non trovato.');
+      assert(p && ptg, 404, 'NOT_FOUND', 'Esplo o pattuglia inesistente.');
       manage(a, p.troopId);
       manage(a, ptg.troopId);
       assert(
         p.troopId === ptg.troopId,
         400,
         'CROSS_TROOP',
-        'La pattuglia deve appartenere al reparto dell’esploratore.',
+        'La pattuglia deve appartenere al reparto dell’esplo.',
       );
       p.patrolId = ptg.id;
       // A leader placing someone settles a pending self-assignment, whether it moves them or not.
@@ -478,7 +478,7 @@ export function execute(s: State, a: Actor, c: Command, now = new Date().toISOSt
         u.role !== 'explorer' || u.troopIds.length === 1,
         400,
         'INVALID_TROOP',
-        'Un esploratore appartiene a un solo reparto.',
+        'Ogni esplo appartiene a un solo reparto.',
       );
       s.externalUsers = s.externalUsers.filter((x) => x.subject !== u.subject).concat(u);
       const id = `oidc:${u.subject}`,

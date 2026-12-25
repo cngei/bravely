@@ -92,7 +92,7 @@ export function ExternalUsers({
                   <td data-label="Nome">
                     <strong>{user.name}</strong>
                   </td>
-                  <td data-label="Ruolo">{user.role === 'leader' ? 'capo' : 'esploratore'}</td>
+                  <td data-label="Ruolo">{user.role === 'leader' ? 'capo' : 'esplo'}</td>
                   <td data-label="Reparti">{user.troopIds.map(nameOf).join(', ')}</td>
                   <td data-label="Subject">
                     <code style={{ fontSize: '0.75rem', overflowWrap: 'anywhere' }}>
@@ -150,7 +150,7 @@ export function ExternalUsers({
             value={role}
             onChange={(event) => setRole(event.target.value as 'explorer' | 'leader')}
           >
-            <option value="explorer">Esploratore</option>
+            <option value="explorer">Esplo</option>
             <option value="leader">Capo</option>
           </select>
 

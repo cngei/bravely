@@ -10,7 +10,7 @@ import type { ResolvedIdentity } from './backend';
 import { assert } from './errors';
 
 const TROOP = 'dev-troop';
-const EXPLORER = { id: 'dev:explorer', name: 'Esploratore di prova', troopId: TROOP };
+const EXPLORER = { id: 'dev:explorer', name: 'Esplo di prova', troopId: TROOP };
 // Named "Reparto …" so syncIdentity() treats it as a placeholder and never renames it.
 const TROOPS: ResolvedIdentity['troops'] = [
   { id: TROOP, name: 'Reparto di prova', source: 'cngei' },

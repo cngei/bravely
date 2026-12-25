@@ -27,7 +27,7 @@ export const dynamic = 'force-dynamic';
 const ROLES: Record<string, string> = {
   admin: 'amministratore',
   leader: 'capo reparto',
-  explorer: 'esploratore',
+  explorer: 'esplo',
 };
 
 function TopBar({
@@ -293,7 +293,7 @@ function LeaderView({ data, alerts }: { data: Dashboard; alerts: ManagementAlert
                       {people
                         .filter((p) => p.patrolId === patrol.id)
                         .map((p) => p.name)
-                        .join(', ') || 'Nessun esploratore assegnato.'}
+                        .join(', ') || 'Ancora nessuna persona assegnata.'}
                     </p>
                   </article>
                 ))}

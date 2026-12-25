@@ -93,7 +93,7 @@ export default async function AdminPage({
 
         <h2>Reparti esterni</h2>
         <p className="muted">
-          Per le organizzazioni diverse dal CNGEI, i cui esploratori non arrivano dalle anagrafiche.
+          Per le organizzazioni diverse dal CNGEI, con esplo che non arrivano dalle anagrafiche.
         </p>
         <ExternalTroops troops={externalTroops} />
 

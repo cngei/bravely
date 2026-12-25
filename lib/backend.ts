@@ -115,7 +115,7 @@ export async function resolveIdentity(
     explorerTroopIds.length <= 1,
     409,
     'AMBIGUOUS_MEMBERSHIP',
-    'L’anagrafica indica più reparti per lo stesso esploratore.',
+    'L’anagrafica indica più reparti per questo esplo.',
   );
   const troops: Troop[] = [...new Set([...troopIds, ...explorerTroopIds])].map((id) => ({
     id,
@@ -146,7 +146,7 @@ export async function resolveIdentity(
         ids.length <= 1,
         409,
         'AMBIGUOUS_MEMBERSHIP',
-        'Un esploratore risulta in più reparti.',
+        'Nell’anagrafica una persona risulta in più reparti.',
       );
       if (ids[0]) people.push({ id: p.id, name: `${p.nome} ${p.cognome}`.trim(), troopId: ids[0] });
     }
