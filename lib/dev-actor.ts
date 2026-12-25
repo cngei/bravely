@@ -35,15 +35,31 @@ export function devIdentity(): ResolvedIdentity | undefined {
     'BRAVELY_DEV_ACTOR non può essere usato in produzione.',
   );
   assert(
-    role === 'leader' || role === 'explorer' || role === 'admin',
+    role === 'leader' || role === 'explorer' || role === 'admin' || role === 'visitor',
     500,
     'CONFIGURATION',
-    "BRAVELY_DEV_ACTOR accetta soltanto 'leader', 'explorer' o 'admin'.",
+    "BRAVELY_DEV_ACTOR accetta soltanto 'leader', 'explorer', 'admin' o 'visitor'.",
   );
   if (!announced) {
     announced = true;
     console.warn(`[bravely] BRAVELY_DEV_ACTOR=${role}: autenticazione disattivata (sviluppo).`);
   }
+
+  // Signed in with no CR/VCR and no E duty, like an adult who only follows along: an explorer
+  // with no troop, which is exactly what resolveIdentity() produces for them.
+  if (role === 'visitor')
+    return {
+      actor: {
+        id: 'dev:visitor',
+        name: 'Visitatore di prova',
+        role: 'explorer',
+        troopIds: [],
+        explorerTroopIds: [],
+      },
+      troops: [],
+      people: [],
+      syncTroopIds: [],
+    };
 
   if (role === 'explorer')
     return {
@@ -64,7 +80,7 @@ export function devIdentity(): ResolvedIdentity | undefined {
     actor: {
       id: `dev:${role}`,
       name: role === 'admin' ? 'Amministratore di prova' : 'Capo di prova',
-      role,
+      role: role as 'leader' | 'admin',
       troopIds: [TROOP],
       explorerTroopIds: [],
     },
