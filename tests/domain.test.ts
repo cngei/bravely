@@ -119,6 +119,7 @@ describe('authorization and patrol membership', () => {
     expect(dashboard(s, explorer)).toEqual({
       user: { id: 'e1', name: 'Explorer', role: 'explorer' },
       assignmentRequired: true,
+      inTroop: true,
       message: expect.any(String),
       joinablePatrols: [
         { id: 'p2', name: 'Falchi' },
@@ -403,6 +404,22 @@ describe('self-assignment', () => {
     expect(() =>
       execute(s, explorer, { type: 'startSkill', skillId: 'initial-1', targetId: 't1' }),
     ).toThrow(/Serve una pattuglia/);
+  });
+
+  // An adult with no CR/VCR duty, or an account the backend does not know, signs in as an
+  // explorer with no troop: there is no patrol to offer them, only the tree to look at.
+  it('offers no patrol to someone with no E duty in a troop', () => {
+    const s = fixture();
+    const adult: Actor = { ...explorer, id: 'adult', explorerTroopIds: [] };
+    const d = dashboard(s, adult) as {
+      inTroop: boolean;
+      joinablePatrols: unknown[];
+      message: string;
+    };
+    expect(d.inTroop).toBe(false);
+    expect(d.joinablePatrols).toEqual([]);
+    expect(d.message).toMatch(/non risulta esplo/);
+    expect(() => execute(s, adult, { type: 'joinPatrol', patrolId: 'p1' })).toThrow();
   });
 
   it('tells an explorer with nothing to join that a leader must create patrols first', () => {

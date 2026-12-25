@@ -51,12 +51,14 @@ export default async function SkillDetailPage({
           <p>{data.message}</p>
           {skill && (
             <SkillOverview skill={skill}>
-              <p style={{ marginTop: '1.5rem' }}>
-                <a href="/">Scegli la tua pattuglia →</a>
-              </p>
+              {data.inTroop && (
+                <p style={{ marginTop: '1.5rem' }}>
+                  <a href="/">Scegli la tua pattuglia →</a>
+                </p>
+              )}
             </SkillOverview>
           )}
-          <PageFooter role={actor.role} />
+          <PageFooter role={data.inTroop ? actor.role : 'visitor'} />
         </main>
       );
     }

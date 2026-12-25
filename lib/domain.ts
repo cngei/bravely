@@ -787,14 +787,20 @@ export function dashboard(s: State, a: Actor, now = Date.now()) {
       .filter((p) => p.troopId === person?.troopId)
       .map((p) => ({ id: p.id, name: p.name }))
       .sort((x, y) => x.name.localeCompare(y.name, 'it'));
+    // No current E duty in a troop (an adult without a CR/VCR duty, an unmapped external account):
+    // nobody to place in a patrol. They may look at the tree, not be offered a patrol.
+    const inTroop = a.explorerTroopIds.length > 0;
     return {
       user,
       assignmentRequired: true,
+      inTroop,
       // Neutral on purpose, and saying what to do: with no patrol to join, only a leader can help.
-      message: joinablePatrols.length
-        ? 'Scegli la tua pattuglia per iniziare.'
-        : 'Il tuo reparto non ha ancora pattuglie. Chiedi a chi guida il reparto di crearle: poi potrai scegliere la tua qui.',
-      joinablePatrols,
+      message: !inTroop
+        ? 'Il tuo profilo CNGEI non risulta esplo di un reparto, quindi non entri in una pattuglia. Puoi comunque consultare l’albero delle skill.'
+        : joinablePatrols.length
+          ? 'Scegli la tua pattuglia per iniziare.'
+          : 'Il tuo reparto non ha ancora pattuglie. Chiedi a chi guida il reparto di crearle: poi potrai scegliere la tua qui.',
+      joinablePatrols: inTroop ? joinablePatrols : [],
     };
   }
   // An admin is shown their own troops, like any leader — the CR/VCR duties they hold — not

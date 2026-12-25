@@ -40,8 +40,8 @@ export default async function TreePage({
         <main>
           <Header subtitle="" nav={nav} />
           <JoinPatrol patrols={data.joinablePatrols} message={data.message} />
-          <PreviewTree state={state} />
-          <PageFooter role={actor.role} />
+          <PreviewTree state={state} inTroop={data.inTroop} />
+          <PageFooter role={data.inTroop ? actor.role : 'visitor'} />
         </main>
       );
 

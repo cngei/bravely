@@ -329,8 +329,8 @@ export default async function Home() {
           // No patrol yet: choose one (or wait for one), and meanwhile see what lies ahead.
           <>
             <JoinPatrol patrols={data.joinablePatrols} message={data.message} />
-            <PreviewTree state={state} />
-            <PageFooter role={actor.role} />
+            <PreviewTree state={state} inTroop={data.inTroop} />
+            <PageFooter role={data.inTroop ? actor.role : 'visitor'} />
           </>
         ) : actor.role === 'explorer' ? (
           // Decided in the 16/10 meeting: the explorer's only screen is the tree, and proofs are

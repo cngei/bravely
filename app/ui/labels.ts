@@ -13,6 +13,8 @@ export const ROLE_LABELS: Record<string, string> = {
   admin: 'Amministratore',
   leader: 'Capo reparto',
   explorer: 'Esplo',
+  // Signed in, but with no E duty in a troop: may only look (see dashboard() in lib/domain.ts).
+  visitor: 'Visitatore',
 };
 
 /** The patrol heading under a page title: «Pattuglia Cobra». A name that already starts with the

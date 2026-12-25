@@ -4,12 +4,17 @@ import { publicCatalogue } from '@/lib/domain';
 import type { State } from '@/lib/model';
 import { TreeScreen } from './tree-screen';
 
-export function PreviewTree({ state }: { state: State }) {
+export function PreviewTree({ state, inTroop = true }: { state: State; inTroop?: boolean }) {
   const { skills } = publicCatalogue(state);
   return (
     <section style={{ marginTop: '2rem' }}>
-      <h2>Le skill che ti aspettano</h2>
-      <p className="muted">Puoi già consultarle. Le invierai quando sarai in una pattuglia.</p>
+      {/* An explorer waiting for a patrol is told what lies ahead; anyone else just looks. */}
+      <h2>{inTroop ? 'Le skill che ti aspettano' : 'Albero delle skill'}</h2>
+      <p className="muted">
+        {inTroop
+          ? 'Puoi già consultarle. Le invierai quando sarai in una pattuglia.'
+          : 'In sola lettura: le prove le inviano le pattuglie.'}
+      </p>
       <TreeScreen data={{ skills, patrols: [], evidence: [] }} role="explorer" guest />
     </section>
   );
