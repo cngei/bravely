@@ -14,3 +14,8 @@ export const ROLE_LABELS: Record<string, string> = {
   leader: 'Capo reparto',
   explorer: 'Esplo',
 };
+
+/** The patrol heading under a page title: «Pattuglia Cobra». A name that already starts with the
+    word (someone called it «Pattuglia Lupi») is left as it is rather than doubled. */
+export const patrolHeading = (name: string) =>
+  /^pattuglia\b/i.test(name.trim()) ? name : `Pattuglia ${name}`;

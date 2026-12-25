@@ -22,7 +22,7 @@ import { attention, byAttention, IDLE_THRESHOLD, tally } from './ui/patrol-atten
 import { Banner } from './ui/banner';
 import { QuestMeter } from './ui/quest-meter';
 import { TreeScreen, type Dashboard } from './ui/tree-screen';
-import { STATUS_LABELS } from './ui/labels';
+import { STATUS_LABELS, patrolHeading } from './ui/labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,7 +46,7 @@ function TopBar({
       <div className="topbar">
         <div>
           <h1>Ciao, {name.split(' ')[0]}</h1>
-          {patrol && <p className="patrol-name">{patrol}</p>}
+          {patrol && <p className="patrol-name">{patrolHeading(patrol)}</p>}
         </div>
       </div>
     </>

@@ -1,3 +1,4 @@
+import { patrolHeading } from '../ui/labels';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
 import { dashboard, publicCatalogue } from '@/lib/domain';
@@ -126,7 +127,11 @@ function Header({
       <div className="topbar">
         <div>
           <h1>Albero delle skill</h1>
-          {subtitle && <p className={patrol ? 'patrol-name' : 'muted'}>{subtitle}</p>}
+          {subtitle && (
+            <p className={patrol ? 'patrol-name' : 'muted'}>
+              {patrol ? patrolHeading(subtitle) : subtitle}
+            </p>
+          )}
         </div>
       </div>
     </>
