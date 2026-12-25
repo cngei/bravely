@@ -136,9 +136,8 @@ export function TreeScreen({
       />
 
       <p className="muted">
-        La linea tratteggiata sale dal nodo dove si uniscono le due skill iniziali di reparto: ogni
-        skill di pattuglia le richiede entrambe, anche senza indicarle. Le skill più in alto lo
-        ereditano dai propri prerequisiti.
+        Le frecce indicano cosa va completato prima. Quelle tratteggiate partono dalle due skill
+        iniziali del reparto: finché non sono completate, le altre skill restano bloccate.
       </p>
 
       <details style={{ marginTop: '1.5rem' }}>
