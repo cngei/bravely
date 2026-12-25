@@ -1,3 +1,4 @@
+import { PageFooter } from './ui/page-footer';
 import { redirect } from 'next/navigation';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
@@ -25,12 +26,6 @@ import { STATUS_LABELS } from './ui/labels';
 
 export const dynamic = 'force-dynamic';
 
-const ROLES: Record<string, string> = {
-  admin: 'amministratore',
-  leader: 'capo reparto',
-  explorer: 'esplo',
-};
-
 function TopBar({
   name,
   role,
@@ -52,7 +47,6 @@ function TopBar({
         <div>
           <h1>Ciao, {name.split(' ')[0]}</h1>
           {patrol && <p className="patrol-name">{patrol}</p>}
-          <p className="muted">{ROLES[role] ?? role}</p>
         </div>
       </div>
     </>
@@ -339,6 +333,8 @@ export default async function Home() {
         ) : (
           <LeaderView data={data} alerts={alerts} />
         )}
+        {/* The explorer's tree draws its own footer. */}
+        {actor.role !== 'explorer' && <PageFooter role={actor.role} />}
       </main>
     );
   } catch (error) {

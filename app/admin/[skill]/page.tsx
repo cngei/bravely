@@ -1,3 +1,4 @@
+import { PageFooter } from '../../ui/page-footer';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
 import { AppError } from '@/lib/errors';
@@ -69,6 +70,7 @@ export default async function SkillFormsPage({ params }: { params: Promise<{ ski
           documents={skill.documents}
           maxDocuments={MAX_SKILL_DOCUMENTS}
         />
+        <PageFooter role={actor.role} />
       </main>
     );
   } catch (error) {

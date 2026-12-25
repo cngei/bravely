@@ -6,6 +6,7 @@
 // missing prerequisites, their own evidence — and skillDetail() gives the cross-patrol view, whose
 // privacy rules (canReadEvidence / canReadUpload) already live in the domain and are not repeated
 // here. Until now skillDetail() was reachable only through GET /api/skills/:id.
+import { PageFooter } from '../../ui/page-footer';
 import { DocumentLinks } from '../../ui/document-links';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
@@ -147,6 +148,7 @@ export default async function SkillDetailPage({
             </article>
           ))}
         </div>
+        <PageFooter role={actor.role} />
       </main>
     );
   } catch (error) {

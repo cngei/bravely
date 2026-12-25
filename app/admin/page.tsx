@@ -1,3 +1,4 @@
+import { PageFooter } from '../ui/page-footer';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
 import { AppError } from '@/lib/errors';
@@ -99,6 +100,7 @@ export default async function AdminPage({
 
         <h2>Utenti esterni</h2>
         <ExternalUsers users={state.externalUsers} troops={externalTroops} />
+        <PageFooter role={actor.role} />
       </main>
     );
   } catch (error) {

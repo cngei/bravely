@@ -7,3 +7,10 @@ export const STATUS_LABELS: Record<string, string> = {
   started: 'In corso',
   available: 'Disponibile',
 };
+
+/** The signed-in person's role, as the page footer shows it. */
+export const ROLE_LABELS: Record<string, string> = {
+  admin: 'Amministratore',
+  leader: 'Capo reparto',
+  explorer: 'Esplo',
+};

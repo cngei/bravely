@@ -1,3 +1,4 @@
+import { PageFooter } from '../ui/page-footer';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
 import { dashboard } from '@/lib/domain';
@@ -66,6 +67,7 @@ export default async function GestionePage() {
             </section>
           );
         })}
+        <PageFooter role={actor.role} />
       </main>
     );
   } catch (error) {

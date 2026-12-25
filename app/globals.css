@@ -1533,7 +1533,6 @@ dialog.sheet::backdrop {
   display: flex;
   gap: 0.6rem;
   justify-content: flex-end;
-  margin: 2rem 0 0.5rem;
 }
 .theme-egg-mark {
   opacity: 0.3;
@@ -1581,4 +1580,19 @@ html .theme-egg.theme-egg button.theme-egg-mark:focus-visible {
 }
 .achievements .ribbon {
   width: 100%;
+}
+
+/* Foot of the signed-in pages (app/ui/page-footer.tsx): role on the left, theme mark on the right,
+   on one line. */
+.page-footer {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin: 2rem 0 0.5rem;
+}
+.page-role {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
 }

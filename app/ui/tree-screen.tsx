@@ -4,7 +4,8 @@
 //
 // Server component: it builds the client payload for <SkillGraph> and decides what each node is
 // allowed to do, so no authorisation logic travels to the browser.
-import { ThemeEgg } from './theme-egg';
+import { PageFooter } from './page-footer';
+import type { Role } from '@/lib/model';
 import type { ReactNode } from 'react';
 import { dashboard } from '@/lib/domain';
 import { layout } from '@/lib/tree';
@@ -161,7 +162,7 @@ export function TreeScreen({
         </ul>
       </details>
 
-      {!guest && <ThemeEgg />}
+      {!guest && <PageFooter role={role as Role} />}
     </>
   );
 }
