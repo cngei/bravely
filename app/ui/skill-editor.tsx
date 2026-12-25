@@ -186,6 +186,8 @@ export function SkillEditor({
             nodes={flowNodes}
             edges={flowEdges}
             nodeTypes={nodeTypes}
+            // MIT-licensed: hiding the corner link is allowed (reactflow.dev/learn/troubleshooting/remove-attribution).
+            proOptions={{ hideAttribution: true }}
             edgeTypes={edgeTypes}
             fitView
             fitViewOptions={{ padding: 0.2 }}
