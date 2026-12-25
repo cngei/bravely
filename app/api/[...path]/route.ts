@@ -67,9 +67,24 @@ function fail(e: unknown) {
 }
 export async function GET(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   try {
+    const path = (await params).path;
+    // A skill's PDFs are public, like the catalogue they explain (see publicCatalogue): anyone may
+    // download them, signed in or not, locked skill or not. That is why this comes before
+    // currentActor(). Everything below it still needs an account.
+    // /api/skill-docs/:skillId/:documentId; the two-segment form still serves the first PDF, for
+    // links made when a skill had only one.
+    if ((path.length === 2 || path.length === 3) && path[0] === 'skill-docs') {
+      const { documents } = skillById(await readState(), path[1]);
+      const doc = path.length === 3 ? documents.find((d) => d.id === path[2]) : documents[0];
+      assert(doc, 404, 'NOT_FOUND', 'Documento non trovato.');
+      const { rows } = await pool.query('SELECT data FROM files WHERE id=$1', [doc.id]);
+      assert(rows[0], 404, 'NOT_FOUND', 'Documento non trovato.');
+      return new Response(new Uint8Array(rows[0].data), {
+        headers: download('application/pdf', doc.size, doc.name),
+      });
+    }
     const a = await currentActor(),
-      s = await readState(),
-      path = (await params).path;
+      s = await readState();
     if (path.length === 1 && path[0] === 'dashboard') return json(dashboard(s, a));
     active(s, a);
     if (path.length === 1 && path[0] === 'skills') return json(s.skills);
@@ -86,21 +101,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
       assert(rows[0], 404, 'NOT_FOUND', 'File non trovato.');
       return new Response(new Uint8Array(rows[0].data), {
         headers: download(u.type, u.size, u.name),
-      });
-    }
-    // The skill's PDF, for any active actor — including on a locked skill, since explaining a
-    // skill before it is attempted is the document's whole point. Authentication and the patrol
-    // assignment gate above (currentActor + active) still apply.
-    // /api/skill-docs/:skillId/:documentId; the two-segment form still serves the first PDF, for
-    // links made when a skill had only one.
-    if ((path.length === 2 || path.length === 3) && path[0] === 'skill-docs') {
-      const { documents } = skillById(s, path[1]);
-      const doc = path.length === 3 ? documents.find((d) => d.id === path[2]) : documents[0];
-      assert(doc, 404, 'NOT_FOUND', 'Documento non trovato.');
-      const { rows } = await pool.query('SELECT data FROM files WHERE id=$1', [doc.id]);
-      assert(rows[0], 404, 'NOT_FOUND', 'Documento non trovato.');
-      return new Response(new Uint8Array(rows[0].data), {
-        headers: download('application/pdf', doc.size, doc.name),
       });
     }
     return json({ error: { code: 'NOT_FOUND', message: 'Endpoint non trovato.' } }, 404);

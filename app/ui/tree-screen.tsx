@@ -17,7 +17,7 @@ export type Dashboard = Extract<ReturnType<typeof dashboard>, { patrols: unknown
 // One tree per patrol: the DAG is shared, the progress on it is not. Exported because the page
 // headers name the selected patrol, and choosing it twice with two expressions would let the
 // title drift from the tree underneath it.
-export const selectPatrol = (data: Dashboard, requested?: string) =>
+export const selectPatrol = (data: Pick<Dashboard, 'patrols'>, requested?: string) =>
   data.patrols.find((p) => p.id === requested) ?? data.patrols[0];
 
 // The card clamps to three lines and the sheet shows a preview; the full text lives on the
@@ -33,9 +33,13 @@ export function TreeScreen({
   role,
   requestedPatrol,
   children,
+  guest,
 }: {
-  data: Dashboard;
+  /** Only what the screen reads; a guest passes the public catalogue with no patrols or proofs. */
+  data: Pick<Dashboard, 'skills' | 'patrols' | 'evidence'>;
   role: string;
+  /** Signed out: the catalogue in read-only mode, nothing to send, no look switch. */
+  guest?: boolean;
   /** Ignored for explorers, who only ever have one patrol. */
   requestedPatrol?: string;
   /** Rendered between the progress block and the graph — the patrol switcher, when there is one. */
@@ -104,7 +108,7 @@ export function TreeScreen({
             targetId: entry?.targetId,
             // Troop-scoped skills belong to the leaders; an explorer only reads them. Decided
             // here rather than in the browser so the rule never ships to the client.
-            canSubmit: node.skill.scope === 'patrol' || role !== 'explorer',
+            canSubmit: !guest && (node.skill.scope === 'patrol' || role !== 'explorer'),
             hasEvidence: evidence !== undefined,
             ...(entry?.activities ? { activities: entry.activities } : {}),
             documents: node.skill.documents.map(({ id, name, activity }) => ({
@@ -157,7 +161,7 @@ export function TreeScreen({
         </ul>
       </details>
 
-      <ThemeEgg />
+      {!guest && <ThemeEgg />}
     </>
   );
 }

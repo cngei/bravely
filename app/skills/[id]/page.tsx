@@ -9,7 +9,7 @@
 import { DocumentLinks } from '../../ui/document-links';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
-import { dashboard, skillDetail } from '@/lib/domain';
+import { dashboard, publicCatalogue, skillDetail } from '@/lib/domain';
 import { AppError } from '@/lib/errors';
 import { SkillCard } from '../../ui/skill-card';
 import { Answers, EvidenceTimes } from '../../ui/evidence-view';
@@ -28,8 +28,14 @@ export default async function SkillDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ patrol?: string }>;
 }) {
+  // Signed out: the skill as the catalogue describes it, read-only. Decided before the try below,
+  // whose catch turns every other failure into an error page.
+  const actor = await currentActor().catch((error: unknown) => {
+    if (error instanceof AppError && error.status === 401) return undefined;
+    throw error;
+  });
+  if (!actor) return <GuestSkill id={(await params).id} />;
   try {
-    const actor = await currentActor();
     const state = await readState();
     const { id } = await params;
     const data = dashboard(state, actor);
@@ -158,6 +164,70 @@ export default async function SkillDetailPage({
       </main>
     );
   }
+}
+
+// The skill for someone without an account: description, PDFs and what each proof asks. Never who
+// earned it or anyone's documentation; publicCatalogue carries neither.
+async function GuestSkill({ id }: { id: string }) {
+  const skill = publicCatalogue(await readState()).skills.find((k) => k.id === id);
+  return (
+    <main>
+      <Banner>
+        <a className="button-link" href="/auth/login">
+          Accedi
+        </a>
+      </Banner>
+      <div className="topbar">
+        <div>
+          <h1>{skill?.title ?? 'Skill'}</h1>
+          <p className="muted">
+            <a href="/tree">← Albero delle skill</a>
+          </p>
+        </div>
+      </div>
+      {!skill ? (
+        <p>Skill non trovata.</p>
+      ) : (
+        <>
+          {skill.optional && (
+            <p className="muted">
+              Prova facoltativa di reparto: non conta per gli achievement e non sblocca altre skill.
+            </p>
+          )}
+          {skill.description && <p>{skill.description}</p>}
+          <DocumentLinks skillId={skill.id} documents={skill.documents} />
+          <h2>Prove richieste</h2>
+          <div className="stack">
+            {skill.forms.map((form, index) => (
+              <section key={form.id} className="card" data-color={form.color}>
+                <h3 style={{ margin: 0 }}>
+                  {form.color
+                    ? `${form.title} · ${form.color === 'amber' ? 'Ambra' : 'Blu'}`
+                    : `Attività ${index + 1} · ${form.title}`}
+                </h3>
+                <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.1rem' }}>
+                  {form.fields.map((field) => (
+                    <li key={field.id} className="muted">
+                      {field.label}
+                      {field.type === 'file'
+                        ? ` — da ${field.minFiles ?? 1} a ${field.maxFiles ?? 10} file`
+                        : ' — risposta scritta'}
+                      {field.required ? '' : ' (facoltativa)'}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <p style={{ marginTop: '1.5rem' }}>
+            <a className="button-link" href="/auth/login">
+              Accedi per partecipare
+            </a>
+          </p>
+        </>
+      )}
+    </main>
+  );
 }
 
 function Header({

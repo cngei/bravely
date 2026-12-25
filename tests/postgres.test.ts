@@ -7,9 +7,25 @@ import { migrate } from '../lib/migrate';
 import { load, save } from '../lib/repo';
 // Explicit opt-in; every run uses and removes a unique isolated schema.
 const auth = vi.hoisted(() => ({
-  actor: { id: 'a', name: 'Admin', role: 'admin', troopIds: [], explorerTroopIds: [] } as Actor,
+  actor: {
+    id: 'a',
+    name: 'Admin',
+    role: 'admin',
+    troopIds: [],
+    explorerTroopIds: [],
+  } as Actor | null,
 }));
-vi.mock('../lib/service', () => ({ currentActor: async () => auth.actor }));
+// `actor: null` stands for a signed-out visitor: currentActor() then fails with 401, as it does
+// without a session cookie.
+vi.mock('../lib/service', () => ({
+  currentActor: async () => {
+    if (auth.actor === null) {
+      const { AppError } = await import('../lib/errors');
+      throw new AppError(401, 'UNAUTHENTICATED', 'Accedi per continuare.');
+    }
+    return auth.actor;
+  },
+}));
 const url = process.env.TEST_DATABASE_URL;
 const suite = url ? describe : describe.skip;
 suite('real PostgreSQL persistence and concurrency', () => {
@@ -450,7 +466,37 @@ suite('real PostgreSQL persistence and concurrency', () => {
       auth.actor = actor;
     }
   });
-  it('HTTP skill PDF: admin-only upload, gated download, kept by saveSkill, removable', async () => {
+  // The catalogue went public; nothing else did. A signed-out visitor still gets 401 from every
+  // endpoint that carries troops, patrols, people, proofs or files.
+  it('keeps every private endpoint closed to a signed-out visitor', async () => {
+    const get = (...path: string[]) =>
+      routes.GET(new Request(`http://localhost:3000/api/${path.join('/')}`), {
+        params: Promise.resolve({ path }),
+      });
+    auth.actor = null;
+    try {
+      for (const path of [
+        ['dashboard'],
+        ['skills'],
+        ['skills', 'initial-1'],
+        ['evidence', randomUUID()],
+        ['files', randomUUID()],
+      ])
+        expect((await get(...path)).status, path.join('/')).toBe(401);
+      const post = await routes.POST(
+        new Request('http://localhost:3000/api/commands', {
+          method: 'POST',
+          headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
+          body: JSON.stringify({ type: 'createTroop', name: 'X' }),
+        }),
+        { params: Promise.resolve({ path: ['commands'] }) },
+      );
+      expect(post.status).toBe(401);
+    } finally {
+      auth.actor = actor;
+    }
+  });
+  it('HTTP skill PDF: admin-only upload, public download, kept by saveSkill, removable', async () => {
     const pdf = Buffer.from('%PDF-1.7\n%fake but correctly sniffed\n');
     // initial-2 is an initial skill, so each PDF names the activity it explains.
     const post = (body: Buffer, activity: string | null = '2') =>
@@ -475,7 +521,7 @@ suite('real PostgreSQL persistence and concurrency', () => {
       routes.GET(new Request('http://localhost:3000/api/skill-docs/initial-2'), {
         params: Promise.resolve({ path: ['skill-docs', 'initial-2'] }),
       });
-    const as = async <T>(who: Actor, run: () => Promise<T>) => {
+    const as = async <T>(who: Actor | null, run: () => Promise<T>) => {
       auth.actor = who;
       try {
         return await run();
@@ -520,7 +566,9 @@ suite('real PostgreSQL persistence and concurrency', () => {
     expect(res.headers.get('content-disposition')).toContain('attachment');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('content-security-policy')).toContain('sandbox');
-    expect((await as(unassigned, get)).status).toBe(403);
+    // Public, like the catalogue: an unassigned explorer and a signed-out visitor download it too.
+    expect((await as(unassigned, get)).status).toBe(200);
+    expect((await as(null, get)).status).toBe(200);
 
     // The trap: saving the skill's metadata from the admin panel must not drop the PDF.
     const skill = (await db.readState()).skills.find((k) => k.id === 'initial-2')!;

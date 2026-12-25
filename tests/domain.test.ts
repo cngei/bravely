@@ -18,6 +18,7 @@ import {
   formById,
   attachSkillDocument,
   MAX_SKILL_DOCUMENTS,
+  publicCatalogue,
 } from '../lib/domain';
 import { commandSchema, needsGlobalLock, skillDraftOf } from '../lib/commands';
 import { validateDocument, validateMedia } from '../lib/files';
@@ -695,6 +696,25 @@ describe('optional troop proof (the launch)', () => {
     expect(() => save(s, { ...launch, optional: false })).toThrow(/facoltativa/);
     execute(s, admin, { type: 'deleteSkill', skillId: 'lancio' });
     expect(s.skills.some((k) => k.id === 'lancio')).toBe(false);
+  });
+});
+describe('public catalogue', () => {
+  it('carries the skills and nothing about troops, patrols, people or proofs', () => {
+    const s = fixture();
+    add(s);
+    unlock(s);
+    submit(s, 'a', 'p1');
+    const out = publicCatalogue(s);
+    expect(Object.keys(out)).toEqual(['skills']);
+    expect(out.skills.map((k) => k.id).sort()).toEqual(s.skills.map((k) => k.id).sort());
+    const text = JSON.stringify(out);
+    for (const secret of [
+      ...s.people.map((p) => p.name),
+      ...s.patrols.map((p) => p.name),
+      ...s.troops.map((t) => t.name),
+      ...s.evidence.map((e) => e.id),
+    ])
+      expect(text).not.toContain(secret);
   });
 });
 describe('skill PDF', () => {

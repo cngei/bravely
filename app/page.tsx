@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
 import { dashboard } from '@/lib/domain';
@@ -342,6 +343,9 @@ export default async function Home() {
     );
   } catch (error) {
     const unauthenticated = error instanceof AppError && error.status === 401;
+    // Signed out, the home page has nothing to show; the public tree does. redirect() throws, so it
+    // leaves this catch rather than being caught by it.
+    if (unauthenticated) redirect('/tree');
     return (
       <main>
         <Banner />

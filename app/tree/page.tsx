@@ -1,6 +1,6 @@
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
-import { dashboard } from '@/lib/domain';
+import { dashboard, publicCatalogue } from '@/lib/domain';
 import { AppError } from '@/lib/errors';
 import { Banner } from '../ui/banner';
 import { Nav } from '../ui/nav';
@@ -19,8 +19,14 @@ export default async function TreePage({
 }: {
   searchParams: Promise<{ patrol?: string }>;
 }) {
+  // Signed out: the public catalogue, read-only. Decided before the try below, whose catch turns
+  // every other failure into an error page.
+  const actor = await currentActor().catch((error: unknown) => {
+    if (error instanceof AppError && error.status === 401) return undefined;
+    throw error;
+  });
+  if (!actor) return <GuestTree />;
   try {
-    const actor = await currentActor();
     const state = await readState();
     const data = dashboard(state, actor);
     const nav = { role: actor.role, alerts: managementAlerts(state.people, actor) };
@@ -78,6 +84,30 @@ export default async function TreePage({
       </main>
     );
   }
+}
+
+// What anyone sees without an account: every skill, its questions and PDFs, and nothing about
+// troops, patrols or people (see publicCatalogue in lib/domain.ts).
+async function GuestTree() {
+  const { skills } = publicCatalogue(await readState());
+  return (
+    <main>
+      <Banner>
+        <a className="button-link" href="/auth/login">
+          Accedi
+        </a>
+      </Banner>
+      <div className="topbar">
+        <div>
+          <h1>Albero delle skill</h1>
+          <p className="muted">
+            Consulta le skill e le prove. Accedi per partecipare con la tua pattuglia.
+          </p>
+        </div>
+      </div>
+      <TreeScreen data={{ skills, patrols: [], evidence: [] }} role="guest" guest />
+    </main>
+  );
 }
 
 function Header({

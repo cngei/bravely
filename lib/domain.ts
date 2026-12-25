@@ -859,3 +859,31 @@ export function skillDetail(s: State, a: Actor, id: string) {
       })),
   };
 }
+
+/**
+ * What anyone may see without signing in: the skill catalogue and nothing else. Built field by
+ * field rather than by trimming dashboard(), so a field added to State later stays private until
+ * someone adds it here on purpose. No troops, patrols, people, proofs, uploads or achievements.
+ */
+export function publicCatalogue(s: State) {
+  return {
+    skills: s.skills.map((k): Skill => ({
+      id: k.id,
+      title: k.title,
+      description: k.description,
+      scope: k.scope,
+      prerequisites: [...k.prerequisites],
+      forms: k.forms.map((f) => ({
+        id: f.id,
+        skillId: f.skillId,
+        ...(f.color ? { color: f.color } : {}),
+        title: f.title,
+        fields: f.fields.map((x) => ({ ...x })),
+      })),
+      public: k.public,
+      revision: k.revision,
+      documents: k.documents.map((x) => ({ ...x })),
+      ...(k.optional ? { optional: true } : {}),
+    })),
+  };
+}
