@@ -18,6 +18,13 @@ const TROOPS: ResolvedIdentity['troops'] = [
 
 let announced = false;
 
+/** Set by «Esci» while BRAVELY_DEV_ACTOR is on: the fixed identity steps aside until «Accedi», so
+    the signed-out pages can be tried locally without Keycloak. */
+export const DEV_SIGNED_OUT = 'bravely_dev_signed_out';
+/** Whether the local dev actor is in charge of signing in and out. Never under production. */
+export const devActorEnabled = () =>
+  Boolean(process.env.BRAVELY_DEV_ACTOR?.trim()) && process.env.NODE_ENV !== 'production';
+
 export function devIdentity(): ResolvedIdentity | undefined {
   const role = process.env.BRAVELY_DEV_ACTOR?.trim();
   if (!role) return undefined;
