@@ -42,13 +42,24 @@ export default async function SkillDetailPage({
     const data = dashboard(state, actor);
     const nav = { role: actor.role, alerts: managementAlerts(state.people, actor) };
 
-    if (!('patrols' in data))
+    if (!('patrols' in data)) {
+      // No patrol yet: the skill read-only, as in the public catalogue, under the reason why.
+      const skill = publicCatalogue(state).skills.find((k) => k.id === id);
       return (
         <main>
-          <Header title="Skill" nav={nav} />
+          <Header title={skill?.title ?? 'Skill'} nav={nav} />
           <p>{data.message}</p>
+          {skill && (
+            <SkillOverview skill={skill}>
+              <p style={{ marginTop: '1.5rem' }}>
+                <a href="/">Scegli la tua pattuglia →</a>
+              </p>
+            </SkillOverview>
+          )}
+          <PageFooter role={actor.role} />
         </main>
       );
+    }
 
     // Throws 404 for an unknown id and 403 for an unassigned explorer; both land in the catch.
     const detail = skillDetail(state, actor, id);
@@ -187,48 +198,64 @@ async function GuestSkill({ id }: { id: string }) {
           </p>
         </div>
       </div>
-      {!skill ? (
-        <p>Skill non trovata.</p>
-      ) : (
-        <>
-          {skill.optional && (
-            <p className="muted">
-              Prova facoltativa di reparto: non conta per gli achievement e non sblocca altre skill.
-            </p>
-          )}
-          {skill.description && <p>{skill.description}</p>}
-          <DocumentLinks skillId={skill.id} documents={skill.documents} />
-          <h2>Prove richieste</h2>
-          <div className="stack">
-            {skill.forms.map((form, index) => (
-              <section key={form.id} className="card" data-color={form.color}>
-                <h3 style={{ margin: 0 }}>
-                  {form.color
-                    ? `${form.title} · ${form.color === 'amber' ? 'Ambra' : 'Blu'}`
-                    : `Attività ${index + 1} · ${form.title}`}
-                </h3>
-                <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.1rem' }}>
-                  {form.fields.map((field) => (
-                    <li key={field.id} className="muted">
-                      {field.label}
-                      {field.type === 'file'
-                        ? ` — da ${field.minFiles ?? 1} a ${field.maxFiles ?? 10} file`
-                        : ' — risposta scritta'}
-                      {field.required ? '' : ' (facoltativa)'}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
+      {skill ? (
+        <SkillOverview skill={skill}>
           <p style={{ marginTop: '1.5rem' }}>
             <a className="button-link" href="/auth/login">
               Accedi per partecipare
             </a>
           </p>
-        </>
+        </SkillOverview>
+      ) : (
+        <p>Skill non trovata.</p>
       )}
     </main>
+  );
+}
+
+// What a skill asks, read-only: description, PDFs and each proof's questions. From the public
+// catalogue, so it carries nothing about who earned it. `children` is the call to action below.
+function SkillOverview({
+  skill,
+  children,
+}: {
+  skill: ReturnType<typeof publicCatalogue>['skills'][number];
+  children?: React.ReactNode;
+}) {
+  return (
+    <>
+      {skill.optional && (
+        <p className="muted">
+          Prova facoltativa di reparto: non conta per gli achievement e non sblocca altre skill.
+        </p>
+      )}
+      {skill.description && <p>{skill.description}</p>}
+      <DocumentLinks skillId={skill.id} documents={skill.documents} />
+      <h2>Prove richieste</h2>
+      <div className="stack">
+        {skill.forms.map((form, index) => (
+          <section key={form.id} className="card" data-color={form.color}>
+            <h3 style={{ margin: 0 }}>
+              {form.color
+                ? `${form.title} · ${form.color === 'amber' ? 'Ambra' : 'Blu'}`
+                : `Attività ${index + 1} · ${form.title}`}
+            </h3>
+            <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.1rem' }}>
+              {form.fields.map((field) => (
+                <li key={field.id} className="muted">
+                  {field.label}
+                  {field.type === 'file'
+                    ? ` — da ${field.minFiles ?? 1} a ${field.maxFiles ?? 10} file`
+                    : ' — risposta scritta'}
+                  {field.required ? '' : ' (facoltativa)'}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      {children}
+    </>
   );
 }
 

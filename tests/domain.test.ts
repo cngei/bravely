@@ -402,7 +402,15 @@ describe('self-assignment', () => {
     const s = lone();
     expect(() =>
       execute(s, explorer, { type: 'startSkill', skillId: 'initial-1', targetId: 't1' }),
-    ).toThrow(/assegnat/);
+    ).toThrow(/Serve una pattuglia/);
+  });
+
+  it('tells an explorer with nothing to join that a leader must create patrols first', () => {
+    const s = lone();
+    s.patrols = [];
+    const d = dashboard(s, explorer) as { message: string; joinablePatrols: unknown[] };
+    expect(d.joinablePatrols).toEqual([]);
+    expect(d.message).toMatch(/non ha ancora pattuglie/);
   });
 });
 describe('deleting a skill', () => {

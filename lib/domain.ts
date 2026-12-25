@@ -33,7 +33,7 @@ export function active(s: State, a: Actor) {
     a.role !== 'explorer' || assignedPatrol(s, a),
     403,
     'ASSIGNMENT_REQUIRED',
-    'Contatta il tuo capo reparto per essere assegnato a una pattuglia.',
+    'Serve una pattuglia: scegline una o chiedi a chi guida il reparto.',
   );
 }
 export function manage(a: Actor, troopId: string) {
@@ -790,7 +790,10 @@ export function dashboard(s: State, a: Actor, now = Date.now()) {
     return {
       user,
       assignmentRequired: true,
-      message: 'Contatta il tuo capo reparto per essere assegnato a una pattuglia.',
+      // Neutral on purpose, and saying what to do: with no patrol to join, only a leader can help.
+      message: joinablePatrols.length
+        ? 'Scegli la tua pattuglia per iniziare.'
+        : 'Il tuo reparto non ha ancora pattuglie. Chiedi a chi guida il reparto di crearle: poi potrai scegliere la tua qui.',
       joinablePatrols,
     };
   }

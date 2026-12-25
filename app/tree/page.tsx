@@ -1,3 +1,6 @@
+import { JoinPatrol } from '../ui/join-patrol';
+import { PageFooter } from '../ui/page-footer';
+import { PreviewTree } from '../ui/preview-tree';
 import { patrolHeading } from '../ui/labels';
 import { currentActor } from '@/lib/service';
 import { readState } from '@/lib/db';
@@ -36,7 +39,9 @@ export default async function TreePage({
       return (
         <main>
           <Header subtitle="" nav={nav} />
-          <p>{data.message}</p>
+          <JoinPatrol patrols={data.joinablePatrols} message={data.message} />
+          <PreviewTree state={state} />
+          <PageFooter role={actor.role} />
         </main>
       );
 

@@ -1,3 +1,4 @@
+import { PreviewTree } from './ui/preview-tree';
 import { PageFooter } from './ui/page-footer';
 import { redirect } from 'next/navigation';
 import { currentActor } from '@/lib/service';
@@ -325,7 +326,12 @@ export default async function Home() {
           }
         />
         {!('patrols' in data) ? (
-          <JoinPatrol patrols={data.joinablePatrols} message={data.message} />
+          // No patrol yet: choose one (or wait for one), and meanwhile see what lies ahead.
+          <>
+            <JoinPatrol patrols={data.joinablePatrols} message={data.message} />
+            <PreviewTree state={state} />
+            <PageFooter role={actor.role} />
+          </>
         ) : actor.role === 'explorer' ? (
           // Decided in the 16/10 meeting: the explorer's only screen is the tree, and proofs are
           // submitted from the node's bottom sheet. The card list this replaced is gone.
